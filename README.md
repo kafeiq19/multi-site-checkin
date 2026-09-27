@@ -10,9 +10,19 @@
 | `[FAIL]` | 该渠道失败 |
 | `[skip]` | 未配置 |
 
-Secret 添加路径：**Settings → Secrets and variables → Actions → New repository secret**。Name 与各渠道中的名称一致。内容填写凭证原文，不加引号，也不加 `Cookie:` 前缀。
+工作流文件已经在 `.github/workflows/daily-checkin.yml`，不用自己新建。
 
-用命令写入时，在仓库根目录执行。令牌需要目标仓库的 Secrets 写权限。
+## 配置 Actions
+
+1. 把本仓库放到自己的 GitHub 账号下。可以用 Fork，也可以新建一个空仓库再把代码推上去。定时任务只在默认分支上运行，请把默认分支留在 `main`。
+2. 打开仓库的 **Actions**。如果页面提示工作流未启用，点击 **I understand my workflows, go ahead and enable them**。
+3. 左侧会出现 **多渠道每日签到**。先不要运行，回到仓库 **Settings → Secrets and variables → Actions**。
+4. 点击 **New repository secret**。Name 填写下面某个渠道的 Secret 名，Secret 粘贴凭证原文。不加引号，也不加 `Cookie:` 前缀。需要几个渠道就建几个。每个渠道的取法和示例在后文。
+5. 回到 **Actions → 多渠道每日签到 → Run workflow**。Branch 选 `main`。`sites` 留空表示跑所有已配置渠道；只跑一部分时按空格填写站点名，例如 `vqq tieba`。点击绿色的 **Run workflow**。
+6. 在运行列表里点开这一次，再点开 **执行签到**。看到 `[OK]` 即该渠道已签到或今天已经签过。`[skip]` 表示对应 Secret 还没配。
+7. 手动跑通之后，每天北京时间 09:00 和 12:00 会自动运行，不需要再点。仓库连续 60 天没有任何提交或手动运行时，GitHub 会暂停定时任务，到 Actions 里再手动跑一次即可恢复。
+
+用命令写入 Secret 时，在仓库根目录执行。令牌需要目标仓库的 Secrets 写权限。`GH_REPO` 必填。
 
 ```bash
 export GH_PASS="GitHub 个人访问令牌"
