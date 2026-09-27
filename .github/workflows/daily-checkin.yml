@@ -1,0 +1,97 @@
+name: 多渠道每日签到
+
+on:
+  schedule:
+    # 北京时间 09:00 = UTC 01:00；另加 12:00 兜底
+    - cron: '0 1 * * *'
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      sites:
+        description: '要跑的站点（空格分隔，空=全部已配置）'
+        required: false
+        default: ''
+
+concurrency:
+  group: daily-checkin
+  cancel-in-progress: false
+
+jobs:
+  checkin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 恢复凭证缓存
+        uses: actions/cache/restore@v4
+        with:
+          path: auths
+          key: checkin-auth-${{ github.run_id }}
+          restore-keys: |
+            checkin-auth-
+
+      - name: 写入 WorkBuddy 渠道凭证
+        env:
+          WORKBUDDY_AUTH: ${{ secrets.WORKBUDDY_AUTH }}
+          WORKBUDDY_AUTH_2: ${{ secrets.WORKBUDDY_AUTH_2 }}
+          WORKBUDDY_AUTH_3: ${{ secrets.WORKBUDDY_AUTH_3 }}
+        run: |
+          set -euo pipefail
+          mkdir -p auths
+          python -m checkins.accounts materialize-workbuddy auths
+
+      - name: 执行签到
+        env:
+          WORKBUDDY_AUTH: ${{ secrets.WORKBUDDY_AUTH }}
+          WORKBUDDY_AUTH_2: ${{ secrets.WORKBUDDY_AUTH_2 }}
+          WORKBUDDY_AUTH_3: ${{ secrets.WORKBUDDY_AUTH_3 }}
+          SKLAND_TOKEN: ${{ secrets.SKLAND_TOKEN }}
+          SKLAND_TOKEN_2: ${{ secrets.SKLAND_TOKEN_2 }}
+          SKLAND_TOKEN_3: ${{ secrets.SKLAND_TOKEN_3 }}
+          SKLAND_UIDS: ${{ secrets.SKLAND_UIDS }}
+          TIEBA_BDUSS: ${{ secrets.TIEBA_BDUSS }}
+          TIEBA_COOKIES: ${{ secrets.TIEBA_COOKIES }}
+          TIEBA_COOKIES_2: ${{ secrets.TIEBA_COOKIES_2 }}
+          TIEBA_COOKIES_3: ${{ secrets.TIEBA_COOKIES_3 }}
+          POJIE_COOKIE: ${{ secrets.POJIE_COOKIE }}
+          POJIE_COOKIE_2: ${{ secrets.POJIE_COOKIE_2 }}
+          POJIE_COOKIE_3: ${{ secrets.POJIE_COOKIE_3 }}
+          TSDM_COOKIE: ${{ secrets.TSDM_COOKIE }}
+          TSDM_COOKIE_2: ${{ secrets.TSDM_COOKIE_2 }}
+          TSDM_COOKIE_3: ${{ secrets.TSDM_COOKIE_3 }}
+          ZAIMANHUA_COOKIE: ${{ secrets.ZAIMANHUA_COOKIE }}
+          ZAIMANHUA_COOKIE_2: ${{ secrets.ZAIMANHUA_COOKIE_2 }}
+          ZAIMANHUA_COOKIE_3: ${{ secrets.ZAIMANHUA_COOKIE_3 }}
+          DOUYU_COOKIE: ${{ secrets.DOUYU_COOKIE }}
+          DOUYU_COOKIE_2: ${{ secrets.DOUYU_COOKIE_2 }}
+          DOUYU_COOKIE_3: ${{ secrets.DOUYU_COOKIE_3 }}
+          VQQ_COOKIE: ${{ secrets.VQQ_COOKIE }}
+          VQQ_COOKIE_2: ${{ secrets.VQQ_COOKIE_2 }}
+          VQQ_COOKIE_3: ${{ secrets.VQQ_COOKIE_3 }}
+          BARK_URL: ${{ secrets.BARK_URL }}
+        run: |
+          set -euo pipefail
+          SITES="${{ github.event.inputs.sites }}"
+          if [ -n "$SITES" ]; then
+            python -m checkins.run_all $SITES
+          else
+            python -m checkins.run_all
+          fi
+
+      - name: 保存凭证缓存
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: auths
+          key: checkin-auth-${{ github.run_id }}
+
+      - name: 清理明文
+        if: always()
+        run: rm -rf auths/

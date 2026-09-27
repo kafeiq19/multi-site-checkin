@@ -1,0 +1,16 @@
+{
+  "auth": {
+    "accessToken": "your-access-token-here",
+    "refreshToken": "your-refresh-token-here",
+    "expiresAt": 1795283320,
+    "refreshExpiresAt": 0,
+    "domain": "www.codebuddy.cn",
+    "tokenType": "Bearer"
+  },
+  "account": {
+    "uid": "your-uid",
+    "nickname": "your-nickname",
+    "enterpriseId": ""
+  },
+  "disabled": false
+}

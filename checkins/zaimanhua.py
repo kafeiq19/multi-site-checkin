@@ -1,0 +1,124 @@
+"""再漫画 (zaimanhua.com) 每日签到/领任务奖励 — 仅标准库。
+
+需要 Secret:
+  ZAIMANHUA_COOKIE   浏览器 Cookie（含 token= 或 lginfo= / addinfo=）
+                     多账号：一行一个，或 ZAIMANHUA_COOKIE_2、_3…
+
+逻辑：
+  1. 从 Cookie 解析 token
+  2. GET /lpi/v1/task/list
+  3. 领取 status=2 的任务奖励（含「到此一游」签到任务 id=8）
+"""
+from __future__ import annotations
+
+import json
+from urllib.parse import unquote
+
+from .http_util import get_text, post_json, request
+
+UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+)
+CHECKIN_TASK_ID = 8  # 「到此一游」
+
+
+def _extract_token(cookie: str) -> str:
+    for item in cookie.split(";"):
+        item = item.strip()
+        if item.startswith("token="):
+            return item[6:]
+    for item in cookie.split(";"):
+        item = item.strip()
+        if item.startswith("lginfo="):
+            try:
+                parsed = json.loads(unquote(item[7:]))
+                if isinstance(parsed, dict) and parsed.get("token"):
+                    return str(parsed["token"])
+            except json.JSONDecodeError:
+                pass
+        if item.startswith("addinfo="):
+            parts = item[8:].split("|")
+            if len(parts) >= 4:
+                return parts[3]
+    return ""
+
+
+def _headers(token: str) -> dict[str, str]:
+    return {
+        "Authorization": f"Bearer {token}",
+        "User-Agent": UA,
+        "Referer": "https://i.zaimanhua.com/",
+        "Accept": "application/json, text/plain, */*",
+    }
+
+
+def _list_tasks(token: str) -> list[dict]:
+    status, data = get_text("https://i.zaimanhua.com/lpi/v1/task/list", headers=_headers(token))
+    try:
+        payload = json.loads(data)
+    except json.JSONDecodeError:
+        return []
+    if payload.get("errno") != 0:
+        return []
+    task_data = (payload.get("data") or {}).get("task") or {}
+    tasks = (task_data.get("dayTask") or []) + (task_data.get("newUserTask") or [])
+    return [t for t in tasks if isinstance(t, dict)]
+
+
+def _claim(token: str, task_id) -> tuple[bool, str]:
+    headers = {**_headers(token), "Content-Type": "application/json"}
+    for path in ("task/receive", "task/claim", "task/get_reward"):
+        for key in ("id", "taskId", "task_id"):
+            try:
+                status, data = post_json(
+                    f"https://i.zaimanhua.com/lpi/v1/{path}",
+                    {key: task_id},
+                    headers=headers,
+                )
+            except Exception as e:
+                continue
+            if not isinstance(data, dict):
+                continue
+            if data.get("errno") == 0 or data.get("code") == 0:
+                return True, f"领奖成功 ({path})"
+            errmsg = str(data.get("errmsg") or data.get("message") or "")
+            if "已领取" in errmsg or "已完成" in errmsg:
+                return True, errmsg
+    return False, "领取失败"
+
+
+def run() -> list[dict]:
+    from .accounts import credential_values
+
+    cookies = credential_values(["ZAIMANHUA_COOKIE"])
+    if not cookies:
+        return [{"ok": False, "msg": "未设置 ZAIMANHUA_COOKIE"}]
+
+    results = []
+    for idx, c in enumerate(cookies, 1):
+        token = _extract_token(c)
+        if not token:
+            results.append({"ok": False, "msg": f"再漫画#{idx}: Cookie 中未找到 token"})
+            continue
+        tasks = _list_tasks(token)
+        if not tasks:
+            results.append({"ok": False, "msg": f"再漫画#{idx}: 任务列表为空/token 失效"})
+            continue
+        claimed = []
+        for t in tasks:
+            tid = t.get("id") or t.get("taskId")
+            name = t.get("title") or t.get("name") or t.get("taskName") or str(tid)
+            st = t.get("status")
+            if st == 2:
+                ok, msg = _claim(token, tid)
+                claimed.append(f"{name}:{'OK' if ok else msg}")
+            elif st == 3:
+                claimed.append(f"{name}:已领")
+            elif tid == CHECKIN_TASK_ID:
+                claimed.append(f"{name}:未完成(status={st})")
+        results.append({
+            "ok": any("OK" in x or "已领" in x for x in claimed),
+            "msg": f"再漫画#{idx}: " + ("; ".join(claimed) if claimed else "无变化"),
+        })
+    return results

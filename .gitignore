@@ -1,0 +1,22 @@
+# secrets / credentials — never commit
+auths/
+*.token
+.env
+.env.*
+notify_config.json
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+auths/local_notes.txt
+HANDOFF.md
+HANDOFF.md.local

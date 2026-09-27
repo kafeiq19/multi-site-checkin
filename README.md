@@ -1,0 +1,263 @@
+# 多渠道每日签到
+
+在 GitHub Actions 上给多个网站做每日签到。克隆仓库后，按下面每个渠道配好自己的 Secret 即可。
+
+定时为每天北京时间 09:00 和 12:00。也可以在 Actions 里手动运行。未配置的渠道会跳过。
+
+| 标记 | 含义 |
+|---|---|
+| `[OK]` | 签到成功，或今天已经签过 |
+| `[FAIL]` | 该渠道失败 |
+| `[skip]` | 未配置 |
+
+Secret 添加路径：**Settings → Secrets and variables → Actions → New repository secret**。Name 与各渠道中的名称一致。内容填写凭证原文，不加引号，也不加 `Cookie:` 前缀。
+
+用命令写入时，在仓库根目录执行。令牌需要目标仓库的 Secrets 写权限。
+
+```bash
+export GH_PASS="GitHub 个人访问令牌"
+export GH_REPO="用户名/仓库名"
+python tools/set_secret.py <Secret 名> <凭证文件>
+```
+
+网站 Cookie 可以用脚本抓取。需要本机 Chrome。
+
+```bash
+pip install playwright
+python tools/wait_login.py <站点名>
+```
+
+登录完成后，Cookie 保存到 `auths/<站点名>_cookie.txt`。`auths/` 已在 `.gitignore` 中，不要提交。
+
+## WorkBuddy
+
+Secret：`WORKBUDDY_AUTH`
+
+本机先登录 WorkBuddy 或 CodeBuddy，再执行：
+
+```bash
+python tools/export_workbuddy_auth.py
+```
+
+输出 `auths/workbuddy-auth.json`，全文写入 Secret。字段见 `auth.example.json`，至少包含 `auth.accessToken` 与 `auth.refreshToken`。
+
+多个账号写成一个 JSON 数组，或在两段 JSON 之间单独放一行 `---`。也可以分别写入 `WORKBUDDY_AUTH`、`WORKBUDDY_AUTH_2`、`WORKBUDDY_AUTH_3`。
+
+签到结果可推到 Bark。Secret 名 `BARK_URL`，值为 `https://api.day.app/<key>`。
+
+示例：
+
+```text
+Name: WORKBUDDY_AUTH
+Secret:
+{
+  "auth": {
+    "accessToken": "your-access-token",
+    "refreshToken": "your-refresh-token",
+    "expiresAt": 1795283320,
+    "tokenType": "Bearer"
+  },
+  "account": {
+    "uid": "your-uid",
+    "nickname": "your-nickname"
+  }
+}
+```
+
+```text
+Name: BARK_URL
+Secret:
+https://api.day.app/your-key
+```
+
+## 森空岛
+
+Secret：`SKLAND_TOKEN`
+
+填写登录森空岛时鹰角通行证返回的 token，对应登录请求中 `type` 为 `0` 的结果。一个 token 占一行。
+
+只签部分角色时，另加 Secret `SKLAND_UIDS`，多个 UID 用逗号分隔。该项对全部 token 生效。各账号签自己的角色时不要填写。
+
+示例：
+
+```text
+Name: SKLAND_TOKEN
+Secret:
+your-skland-token
+
+Name: SKLAND_UIDS
+Secret:
+123456789,987654321
+```
+
+两个号写在同一个 Secret 里：
+
+```text
+Name: SKLAND_TOKEN
+Secret:
+# 主号
+your-skland-token-1
+# 小号
+your-skland-token-2
+```
+
+## 百度贴吧
+
+Secret：`TIEBA_COOKIES`
+
+```bash
+python tools/wait_login.py tieba
+python tools/set_secret.py TIEBA_COOKIES auths/tieba_cookie.txt
+```
+
+打开 https://tieba.baidu.com/ 并登录。Cookie 需包含 `BDUSS`。
+
+示例：
+
+```text
+Name: TIEBA_COOKIES
+Secret:
+BAIDUID=example_baiduid; BDUSS=example_bduss; STOKEN=example_stoken
+```
+
+## 吾爱破解
+
+Secret：`POJIE_COOKIE`
+
+```bash
+python tools/wait_login.py pojie52
+python tools/set_secret.py POJIE_COOKIE auths/pojie52_cookie.txt
+```
+
+打开 https://www.52pojie.cn/ 并登录。Cookie 需包含 `saltkey` 和 `auth`。
+
+示例：
+
+```text
+Name: POJIE_COOKIE
+Secret:
+htVC_2132_saltkey=example_saltkey; htVC_2132_auth=example_auth
+```
+
+## 天使动漫
+
+Secret：`TSDM_COOKIE`
+
+```bash
+python tools/wait_login.py tsdm
+python tools/set_secret.py TSDM_COOKIE auths/tsdm_cookie.txt
+```
+
+打开 https://www.tsdm39.com/ 并登录。使用浏览器里的完整 Cookie。
+
+示例：
+
+```text
+Name: TSDM_COOKIE
+Secret:
+Ystv_2132_saltkey=example_saltkey; Ystv_2132_auth=example_auth; cf_clearance=example_clearance
+```
+
+## 再漫画
+
+Secret：`ZAIMANHUA_COOKIE`
+
+```bash
+python tools/wait_login.py zaimanhua
+python tools/set_secret.py ZAIMANHUA_COOKIE auths/zaimanhua_cookie.txt
+```
+
+打开 https://www.zaimanhua.com/ 并登录。Cookie 需包含 `token=`。
+
+示例：
+
+```text
+Name: ZAIMANHUA_COOKIE
+Secret:
+token=example_token; lginfo=example_lginfo
+```
+
+## 斗鱼
+
+Secret：`DOUYU_COOKIE`
+
+```bash
+python tools/wait_login.py douyu
+python tools/set_secret.py DOUYU_COOKIE auths/douyu_cookie.txt
+```
+
+打开 https://www.douyu.com/ 并登录。Cookie 需包含 `acf_uid` 和 `acf_auth`。
+
+示例：
+
+```text
+Name: DOUYU_COOKIE
+Secret:
+acf_uid=10000; acf_auth=example_auth; acf_stk=example_stk; acf_biz=example_biz; acf_ct=example_ct; acf_ltkid=example_ltkid
+```
+
+## 腾讯视频
+
+Secret：`VQQ_COOKIE`
+
+```bash
+python tools/wait_login.py vqq
+python tools/set_secret.py VQQ_COOKIE auths/vqq_cookie.txt
+```
+
+打开 https://v.qq.com/ 并登录。Cookie 需包含 `v_vuserid`。
+
+示例：
+
+```text
+Name: VQQ_COOKIE
+Secret:
+main_login=qq; v_vuserid=example_vuserid; v_vusession=example_session; v_t_access_token=example_token
+```
+
+## 多账号
+
+Cookie 和 token：
+
+1. 在同一个 Secret 中一行写一个账号。空行以及 `#` 开头的行会被忽略。
+2. 或新建 `原名_2`、`原名_3`，例如 `POJIE_COOKIE_2`。工作流已接入这两个编号。
+
+内容完全相同的凭证只签一次。
+
+示例，两个吾爱破解账号写在同一个 Secret：
+
+```text
+Name: POJIE_COOKIE
+Secret:
+htVC_2132_saltkey=account_1_saltkey; htVC_2132_auth=account_1_auth
+htVC_2132_saltkey=account_2_saltkey; htVC_2132_auth=account_2_auth
+```
+
+或分成两个 Secret：`POJIE_COOKIE` 放第一行，`POJIE_COOKIE_2` 放第二行。
+
+## 运行
+
+Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
+
+`sites` 留空时运行全部已配置渠道。只跑部分渠道时填写站点名，空格分隔，例如 `vqq tieba`。
+
+| 站点名 | 渠道 | Secret | 凭证示例 | 本地命令示例 |
+|---|---|---|---|---|
+| `workbuddy` | WorkBuddy | `WORKBUDDY_AUTH` | `{"auth":{"accessToken":"your-access-token","refreshToken":"your-refresh-token"},"account":{"uid":"your-uid"}}` | `python -m checkins.run_all workbuddy` |
+| `skland` | 森空岛 | `SKLAND_TOKEN` | `your-skland-token` | `python -m checkins.run_all skland` |
+| `tieba` | 百度贴吧 | `TIEBA_COOKIES` | `BDUSS=example_bduss; STOKEN=example_stoken` | `python -m checkins.run_all tieba` |
+| `pojie52` | 吾爱破解 | `POJIE_COOKIE` | `htVC_2132_saltkey=example_saltkey; htVC_2132_auth=example_auth` | `python -m checkins.run_all pojie52` |
+| `tsdm` | 天使动漫 | `TSDM_COOKIE` | `Ystv_2132_saltkey=example_saltkey; Ystv_2132_auth=example_auth` | `python -m checkins.run_all tsdm` |
+| `zaimanhua` | 再漫画 | `ZAIMANHUA_COOKIE` | `token=example_token` | `python -m checkins.run_all zaimanhua` |
+| `douyu` | 斗鱼 | `DOUYU_COOKIE` | `acf_uid=10000; acf_auth=example_auth` | `python -m checkins.run_all douyu` |
+| `vqq` | 腾讯视频 | `VQQ_COOKIE` | `main_login=qq; v_vuserid=example_vuserid; v_vusession=example_session` | `python -m checkins.run_all vqq` |
+
+一次跑多个渠道时，`sites` 填 `vqq tieba`，本地执行 `python -m checkins.run_all vqq tieba`。
+
+本地试跑时，环境变量名与 Secret 名相同。
+
+```bash
+python -m checkins.run_all --list
+python -m checkins.run_all vqq
+python -m checkins.run_all
+```
