@@ -30,6 +30,7 @@ SITES = {
     "heybox": "checkins.heybox",
     "manga": "checkins.manga",
     "smzdm": "checkins.smzdm",
+    "pica": "checkins.pica",
 }
 
 # 配了其中任一 Secret（含 NAME_2 / 多行）才跑。第一个名字是文档里的主 Secret。
@@ -46,6 +47,7 @@ SITE_ENVS = {
     "heybox": ["HEYBOX_COOKIE"],
     "manga": ["MANGA_COOKIE"],
     "smzdm": ["SMZDM_COOKIE"],
+    "pica": ["PICA_AUTH"],
 }
 
 

@@ -316,6 +316,31 @@ Secret:
 sess=example_sess; smzdm_id=example_id
 ```
 
+## 哔咔
+
+Secret：`PICA_AUTH`
+
+哔咔没有网页 Cookie，需要账号密码。一行一个账号：
+
+```text
+Name: PICA_AUTH
+Secret:
+your-email@example.com,your-password
+```
+
+或 JSON：
+
+```text
+{"email":"your-email@example.com","password":"your-password"}
+```
+
+写入 Secret（不要把密码提交进仓库）：
+
+```bash
+python tools/set_secret.py PICA_AUTH auths/pica_auth.txt
+python -m checkins.run_all pica
+```
+
 ## 多账号
 
 Cookie 和 token：
@@ -356,6 +381,7 @@ Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 | `heybox` | 小黑盒 | `HEYBOX_COOKIE` | `pkey=example_pkey` | `python -m checkins.run_all heybox` |
 | `manga` | 哔哩哔哩漫画 | `MANGA_COOKIE` | `SESSDATA=example_sessdata` | `python -m checkins.run_all manga` |
 | `smzdm` | 什么值得买 | `SMZDM_COOKIE` | `sess=example_sess` | `python -m checkins.run_all smzdm` |
+| `pica` | 哔咔 | `PICA_AUTH` | `your-email@example.com,your-password` | `python -m checkins.run_all pica` |
 
 一次跑多个渠道时，`sites` 填 `vqq tieba`，本地执行 `python -m checkins.run_all vqq tieba`。
 

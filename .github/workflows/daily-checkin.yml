@@ -86,6 +86,9 @@ jobs:
           SMZDM_COOKIE: ${{ secrets.SMZDM_COOKIE }}
           SMZDM_COOKIE_2: ${{ secrets.SMZDM_COOKIE_2 }}
           SMZDM_COOKIE_3: ${{ secrets.SMZDM_COOKIE_3 }}
+          PICA_AUTH: ${{ secrets.PICA_AUTH }}
+          PICA_AUTH_2: ${{ secrets.PICA_AUTH_2 }}
+          PICA_AUTH_3: ${{ secrets.PICA_AUTH_3 }}
           BARK_URL: ${{ secrets.BARK_URL }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
