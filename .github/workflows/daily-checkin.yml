@@ -103,8 +103,7 @@ jobs:
           set -euo pipefail
           python -m checkins.notify --skip-if-sent --failed \
             --subject "[多渠道签到] 工作流失败" \
-            --body "GitHub Actions 在签到脚本发出汇总前就失败了。
-运行记录：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            --body "GitHub Actions 在签到脚本发出汇总前就失败了。运行记录：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
       - name: 保存凭证缓存
         if: always()
