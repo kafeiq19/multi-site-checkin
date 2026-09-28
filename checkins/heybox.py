@@ -67,7 +67,7 @@ def _app_cookie(cookie: str) -> str:
         value = _pick(cookie, key)
         if value:
             parts.append(f"{key}={value}")
-    return "; ".join(parts)
+    return ";".join(parts)
 
 
 def _headers(cookie: str) -> dict[str, str]:
@@ -130,21 +130,32 @@ def _run_one(cookie: str) -> list[dict]:
     hid = _pick(cookie, "heybox_id") or _heybox_id(pkey)
     who = hid or "小黑盒"
 
-    try:
-        hkey, stamp = _fetch_hkey(hid, 1)
-    except (urllib.error.URLError, TimeoutError, OSError, RuntimeError) as exc:
-        return [{"ok": False, "msg": f"小黑盒: {who} hkey 服务失败 {exc.__class__.__name__}"}]
+    data: dict = {}
+    status = 0
+    text = ""
+    last_err = ""
+    for attempt in range(3):
+        try:
+            hkey, stamp = _fetch_hkey(hid, 1)
+            status, text = get_text(_sign_url(hid, hkey, stamp), headers=_headers(cookie), timeout=20)
+        except (urllib.error.URLError, TimeoutError, OSError, RuntimeError) as exc:
+            last_err = exc.__class__.__name__
+            time.sleep(1 + attempt)
+            continue
+        data = _loads(text)
+        st = str(data.get("status") or "")
+        msg = str(data.get("msg") or "")
+        if st in ("ok", "relogin") or data:
+            break
+        last_err = msg or st or f"HTTP {status}"
+        time.sleep(1 + attempt)
 
-    try:
-        status, text = get_text(_sign_url(hid, hkey, stamp), headers=_headers(cookie), timeout=20)
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        return [{"ok": False, "msg": f"小黑盒: {who} 请求失败 {exc.__class__.__name__}"}]
-
-    data = _loads(text)
     st = str(data.get("status") or "")
     msg = str(data.get("msg") or "")
     result = data.get("result") if isinstance(data.get("result"), dict) else {}
     state = str(result.get("state") or "")
+    if last_err and st not in ("ok", "relogin") and not result:
+        return [{"ok": False, "msg": f"小黑盒: {who} 签到失败 {last_err}"}]
 
     if st == "ok" or state in ("ignore", "finish"):
         if state == "ignore":
