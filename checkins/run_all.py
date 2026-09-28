@@ -133,14 +133,17 @@ def main() -> int:
                         total_fail += 1
                 time.sleep(1)
             _log(lines, "======== 汇总 ========")
-            _log(lines, f"失败条目: {total_fail}")
-            code = 0 if total_fail == 0 else 2
+            if total_fail:
+                _log(lines, f"整次已跑完。部分失败条目: {total_fail}")
+            else:
+                _log(lines, "整次已跑完。失败条目: 0")
+            code = 0
     except Exception as e:
         _log(lines, f"签到过程异常: {e}")
         code = 1
         raise
     finally:
-        notify_checkin(ok=(code == 0), lines=lines)
+        notify_checkin(ok=(code == 0), lines=lines, fail_count=total_fail)
     return code
 
 

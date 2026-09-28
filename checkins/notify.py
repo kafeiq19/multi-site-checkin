@@ -119,9 +119,14 @@ def run_url() -> str:
     return ""
 
 
-def notify_checkin(ok: bool, lines: list[str], extra: str = "") -> bool:
+def notify_checkin(ok: bool, lines: list[str], extra: str = "", fail_count: int = 0) -> bool:
     now = datetime.now(BJT).strftime("%Y-%m-%d %H:%M")
-    status = "完成" if ok else "失败"
+    if not ok:
+        status = "失败"
+    elif fail_count > 0:
+        status = "完成（部分失败）"
+    else:
+        status = "完成"
     subject = f"[多渠道签到] {status} {now}"
     body_lines = [f"多渠道每日签到 {status}", f"时间（北京）：{now}", ""]
     body_lines.extend(lines or ["（没有明细）"])
