@@ -278,6 +278,25 @@ Secret:
 pkey=example_pkey; x_xhh_tokenid=example_token
 ```
 
+## 哔哩哔哩漫画
+
+Secret：`MANGA_COOKIE`
+
+```bash
+python tools/wait_login.py manga
+python tools/set_secret.py MANGA_COOKIE auths/manga_cookie.txt
+```
+
+打开 https://manga.bilibili.com/ 并登录。Cookie 需包含 `SESSDATA`。
+
+示例：
+
+```text
+Name: MANGA_COOKIE
+Secret:
+SESSDATA=example_sessdata; bili_jct=example_bili_jct; DedeUserID=123456
+```
+
 ## 多账号
 
 Cookie 和 token：
@@ -316,6 +335,7 @@ Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 | `vqq` | 腾讯视频 | `VQQ_COOKIE` | `main_login=qq; v_vuserid=example_vuserid; v_vusession=example_session` | `python -m checkins.run_all vqq` |
 | `aisearches` | AI风月 | `AISEARCHES_COOKIE` | `session=example_session` | `python -m checkins.run_all aisearches` |
 | `heybox` | 小黑盒 | `HEYBOX_COOKIE` | `pkey=example_pkey` | `python -m checkins.run_all heybox` |
+| `manga` | 哔哩哔哩漫画 | `MANGA_COOKIE` | `SESSDATA=example_sessdata` | `python -m checkins.run_all manga` |
 
 一次跑多个渠道时，`sites` 填 `vqq tieba`，本地执行 `python -m checkins.run_all vqq tieba`。
 

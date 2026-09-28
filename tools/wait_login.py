@@ -54,6 +54,11 @@ SITES = {
         "domain": "xiaoheihe.cn",
         "need_substrings": ["pkey"],
     },
+    "manga": {
+        "url": "https://manga.bilibili.com/",
+        "domain": "bilibili.com",
+        "need_substrings": ["SESSDATA"],
+    },
 }
 
 PROFILE = Path.home() / ".workbuddy-github-checkin" / "browser-profile"

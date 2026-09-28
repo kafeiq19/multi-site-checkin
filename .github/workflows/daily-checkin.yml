@@ -80,6 +80,9 @@ jobs:
           HEYBOX_COOKIE: ${{ secrets.HEYBOX_COOKIE }}
           HEYBOX_COOKIE_2: ${{ secrets.HEYBOX_COOKIE_2 }}
           HEYBOX_COOKIE_3: ${{ secrets.HEYBOX_COOKIE_3 }}
+          MANGA_COOKIE: ${{ secrets.MANGA_COOKIE }}
+          MANGA_COOKIE_2: ${{ secrets.MANGA_COOKIE_2 }}
+          MANGA_COOKIE_3: ${{ secrets.MANGA_COOKIE_3 }}
           BARK_URL: ${{ secrets.BARK_URL }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}

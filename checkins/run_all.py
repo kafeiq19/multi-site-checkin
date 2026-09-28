@@ -28,6 +28,7 @@ SITES = {
     "vqq": "checkins.vqq",
     "aisearches": "checkins.aisearches",
     "heybox": "checkins.heybox",
+    "manga": "checkins.manga",
 }
 
 # 配了其中任一 Secret（含 NAME_2 / 多行）才跑。第一个名字是文档里的主 Secret。
@@ -42,6 +43,7 @@ SITE_ENVS = {
     "vqq": ["VQQ_COOKIE"],
     "aisearches": ["AISEARCHES_COOKIE"],
     "heybox": ["HEYBOX_COOKIE"],
+    "manga": ["MANGA_COOKIE"],
 }
 
 
