@@ -259,6 +259,25 @@ Secret:
 session=example_session; other_cookie=example
 ```
 
+## 小黑盒
+
+Secret：`HEYBOX_COOKIE`
+
+```bash
+python tools/wait_login.py heybox
+python tools/set_secret.py HEYBOX_COOKIE auths/heybox_cookie.txt
+```
+
+打开 https://www.xiaoheihe.cn/ 并登录。Cookie 需包含 `pkey`。
+
+示例：
+
+```text
+Name: HEYBOX_COOKIE
+Secret:
+pkey=example_pkey; x_xhh_tokenid=example_token
+```
+
 ## 多账号
 
 Cookie 和 token：
@@ -296,6 +315,7 @@ Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 | `douyu` | 斗鱼 | `DOUYU_COOKIE` | `acf_uid=10000; acf_auth=example_auth` | `python -m checkins.run_all douyu` |
 | `vqq` | 腾讯视频 | `VQQ_COOKIE` | `main_login=qq; v_vuserid=example_vuserid; v_vusession=example_session` | `python -m checkins.run_all vqq` |
 | `aisearches` | AI风月 | `AISEARCHES_COOKIE` | `session=example_session` | `python -m checkins.run_all aisearches` |
+| `heybox` | 小黑盒 | `HEYBOX_COOKIE` | `pkey=example_pkey` | `python -m checkins.run_all heybox` |
 
 一次跑多个渠道时，`sites` 填 `vqq tieba`，本地执行 `python -m checkins.run_all vqq tieba`。
 

@@ -49,6 +49,11 @@ SITES = {
         "need_substrings": [],
         "verify": "aisearches",
     },
+    "heybox": {
+        "url": "https://www.xiaoheihe.cn/",
+        "domain": "xiaoheihe.cn",
+        "need_substrings": ["pkey"],
+    },
 }
 
 PROFILE = Path.home() / ".workbuddy-github-checkin" / "browser-profile"
@@ -64,10 +69,7 @@ def _cookie_header(cookies: list[dict], domains: list[str]) -> str:
     return "; ".join(parts)
 
 
-def _aisearches_logged_in(cookies: list[dict]) -> bool:
-    header = _cookie_header(cookies, ["aisearches.xyz", "aiero.cc"])
-    if not header:
-        return False
+def _aisearches_profile(header: str) -> dict:
     req = urllib.request.Request(
         "https://aisearches.xyz/go/api/account/profile",
         headers={
@@ -80,30 +82,52 @@ def _aisearches_logged_in(cookies: list[dict]) -> bool:
         with urllib.request.urlopen(req, timeout=15) as resp:
             data = json.loads(resp.read().decode("utf-8", "replace"))
     except Exception:
-        return False
+        return {}
     payload = data.get("data") if isinstance(data.get("data"), dict) else data
-    if not isinstance(payload, dict):
+    return payload if isinstance(payload, dict) else {}
+
+
+def _aisearches_logged_in(cookies: list[dict], exclude_ids: set[str] | None = None) -> bool:
+    header = _cookie_header(cookies, ["aisearches.xyz", "aiero.cc"])
+    if not header:
         return False
+    payload = _aisearches_profile(header)
     if payload.get("is_trial_account") is True:
         return False
     if str(payload.get("name") or "") in ("", "Guest"):
         return False
-    return bool(payload.get("id"))
+    uid = str(payload.get("id") or "")
+    if not uid:
+        return False
+    if exclude_ids and uid in exclude_ids:
+        return False
+    return True
 
 
 def main() -> int:
     site = sys.argv[1] if len(sys.argv) > 1 else "pojie52"
     cfg = SITES[site]
     timeout_s = int(sys.argv[2]) if len(sys.argv) > 2 else 600
-    PROFILE.mkdir(parents=True, exist_ok=True)
-    out = ROOT / "auths" / f"{site}_cookie.txt"
+    account = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+    profile = PROFILE if account <= 1 else PROFILE.parent / f"browser-profile-{site}-{account}"
+    profile.mkdir(parents=True, exist_ok=True)
+    out = ROOT / "auths" / (f"{site}_cookie.txt" if account <= 1 else f"{site}_cookie_{account}.txt")
     out.parent.mkdir(exist_ok=True)
+    exclude_ids: set[str] = set()
+    if site == "aisearches" and account > 1:
+        first = ROOT / "auths" / "aisearches_cookie.txt"
+        if first.is_file():
+            payload = _aisearches_profile(first.read_text(encoding="utf-8").strip())
+            uid = str(payload.get("id") or "")
+            if uid:
+                exclude_ids.add(uid)
+                print(f"请登录另一个账号（不要再用 {payload.get('name') or uid}）", flush=True)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
-            str(PROFILE),
+            str(profile),
             channel="chrome",
             headless=False,
             viewport={"width": 1280, "height": 860},
@@ -122,7 +146,7 @@ def main() -> int:
                 c for c in cookies if any(d in (c.get("domain") or "") for d in domains)
             ]
             if cfg.get("verify") == "aisearches":
-                ready = _aisearches_logged_in(cookies)
+                ready = _aisearches_logged_in(cookies, exclude_ids)
             else:
                 names = [c["name"] for c in host_cookies]
                 ready = all(
