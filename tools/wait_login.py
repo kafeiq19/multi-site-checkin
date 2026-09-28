@@ -59,6 +59,11 @@ SITES = {
         "domain": "bilibili.com",
         "need_substrings": ["SESSDATA"],
     },
+    "smzdm": {
+        "url": "https://www.smzdm.com/",
+        "domain": "smzdm.com",
+        "need_substrings": ["sess"],
+    },
 }
 
 PROFILE = Path.home() / ".workbuddy-github-checkin" / "browser-profile"

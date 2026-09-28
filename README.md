@@ -297,6 +297,25 @@ Secret:
 SESSDATA=example_sessdata; bili_jct=example_bili_jct; DedeUserID=123456
 ```
 
+## 什么值得买
+
+Secret：`SMZDM_COOKIE`
+
+```bash
+python tools/wait_login.py smzdm
+python tools/set_secret.py SMZDM_COOKIE auths/smzdm_cookie.txt
+```
+
+打开 https://www.smzdm.com/ 并登录。Cookie 需包含 `sess`。
+
+示例：
+
+```text
+Name: SMZDM_COOKIE
+Secret:
+sess=example_sess; smzdm_id=example_id
+```
+
 ## 多账号
 
 Cookie 和 token：
@@ -336,6 +355,7 @@ Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 | `aisearches` | AI风月 | `AISEARCHES_COOKIE` | `session=example_session` | `python -m checkins.run_all aisearches` |
 | `heybox` | 小黑盒 | `HEYBOX_COOKIE` | `pkey=example_pkey` | `python -m checkins.run_all heybox` |
 | `manga` | 哔哩哔哩漫画 | `MANGA_COOKIE` | `SESSDATA=example_sessdata` | `python -m checkins.run_all manga` |
+| `smzdm` | 什么值得买 | `SMZDM_COOKIE` | `sess=example_sess` | `python -m checkins.run_all smzdm` |
 
 一次跑多个渠道时，`sites` 填 `vqq tieba`，本地执行 `python -m checkins.run_all vqq tieba`。
 

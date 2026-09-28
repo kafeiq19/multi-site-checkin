@@ -83,6 +83,9 @@ jobs:
           MANGA_COOKIE: ${{ secrets.MANGA_COOKIE }}
           MANGA_COOKIE_2: ${{ secrets.MANGA_COOKIE_2 }}
           MANGA_COOKIE_3: ${{ secrets.MANGA_COOKIE_3 }}
+          SMZDM_COOKIE: ${{ secrets.SMZDM_COOKIE }}
+          SMZDM_COOKIE_2: ${{ secrets.SMZDM_COOKIE_2 }}
+          SMZDM_COOKIE_3: ${{ secrets.SMZDM_COOKIE_3 }}
           BARK_URL: ${{ secrets.BARK_URL }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
