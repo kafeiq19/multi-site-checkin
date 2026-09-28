@@ -75,6 +75,12 @@ jobs:
           VQQ_COOKIE_2: ${{ secrets.VQQ_COOKIE_2 }}
           VQQ_COOKIE_3: ${{ secrets.VQQ_COOKIE_3 }}
           BARK_URL: ${{ secrets.BARK_URL }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
         run: |
           set -euo pipefail
           SITES="${{ github.event.inputs.sites }}"
@@ -83,6 +89,22 @@ jobs:
           else
             python -m checkins.run_all
           fi
+
+      - name: 补发失败邮件
+        if: failure()
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        run: |
+          set -euo pipefail
+          python -m checkins.notify --skip-if-sent --failed \
+            --subject "[多渠道签到] 工作流失败" \
+            --body "GitHub Actions 在签到脚本发出汇总前就失败了。
+运行记录：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
       - name: 保存凭证缓存
         if: always()

@@ -80,6 +80,11 @@ def run_site(key: str) -> list[dict]:
     return mod.run()
 
 
+def _log(lines: list[str], text: str) -> None:
+    print(text)
+    lines.append(text)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="多站点每日签到")
     ap.add_argument("sites", nargs="*", help="站点 key；默认全部已配置的")
@@ -95,36 +100,48 @@ def main() -> int:
             print(f"  {k:12} {mark}")
         return 0
 
-    targets = args.sites or [k for k in SITES if configured[k] or args.force]
-    if not targets:
-        print("没有已配置的站点。请设置相关 Secret，或用 --force。")
-        print("站点与 Secret 对照:")
-        for k, envs in SITE_ENVS.items():
-            print(f"  {k:12} {envs[0]}")
-        return 1
+    from .notify import notify_checkin
 
+    lines: list[str] = []
     total_fail = 0
-    for key in targets:
-        if key not in SITES:
-            print(f"[skip] 未知站点 {key}")
-            continue
-        if not args.force and not configured.get(key, False):
-            print(f"[skip] {key} 未配置 {SITE_ENVS[key][0]}")
-            continue
-        print(f"\n======== {key} ========")
-        try:
-            results = run_site(key)
-        except Exception as e:
-            results = [{"ok": False, "msg": f"{key} 异常: {e}"}]
-        for r in results:
-            mark = "OK  " if r.get("ok") else "FAIL"
-            print(f"  [{mark}] {r.get('msg')}")
-            if not r.get("ok"):
-                total_fail += 1
-        time.sleep(1)
-
-    print(f"\n======== 汇总 ========\n  失败条目: {total_fail}")
-    return 0 if total_fail == 0 else 2
+    code = 0
+    try:
+        targets = args.sites or [k for k in SITES if configured[k] or args.force]
+        if not targets:
+            _log(lines, "没有已配置的站点。请设置相关 Secret，或用 --force。")
+            _log(lines, "站点与 Secret 对照:")
+            for k, envs in SITE_ENVS.items():
+                _log(lines, f"  {k:12} {envs[0]}")
+            code = 1
+        else:
+            for key in targets:
+                if key not in SITES:
+                    _log(lines, f"[skip] 未知站点 {key}")
+                    continue
+                if not args.force and not configured.get(key, False):
+                    _log(lines, f"[skip] {key} 未配置 {SITE_ENVS[key][0]}")
+                    continue
+                _log(lines, f"======== {key} ========")
+                try:
+                    results = run_site(key)
+                except Exception as e:
+                    results = [{"ok": False, "msg": f"{key} 异常: {e}"}]
+                for r in results:
+                    mark = "OK  " if r.get("ok") else "FAIL"
+                    _log(lines, f"  [{mark}] {r.get('msg')}")
+                    if not r.get("ok"):
+                        total_fail += 1
+                time.sleep(1)
+            _log(lines, "======== 汇总 ========")
+            _log(lines, f"失败条目: {total_fail}")
+            code = 0 if total_fail == 0 else 2
+    except Exception as e:
+        _log(lines, f"签到过程异常: {e}")
+        code = 1
+        raise
+    finally:
+        notify_checkin(ok=(code == 0), lines=lines)
+    return code
 
 
 if __name__ == "__main__":

@@ -55,6 +55,19 @@ python tools/export_workbuddy_auth.py
 
 签到结果可推到 Bark。Secret 名 `BARK_URL`，值为 `https://api.day.app/<key>`。
 
+签到**完成或失败**都会发进度邮件。配好下面这组 Secret 即可，授权码只放 Secret，不要写进仓库。
+
+| Secret | 含义 |
+|---|---|
+| `SMTP_USER` | 发件邮箱，例如 QQ 邮箱 |
+| `SMTP_PASS` | 邮箱 SMTP/IMAP 授权码，不是登录密码 |
+| `MAIL_TO` | 收件邮箱，多个用逗号分隔。不填则发给 `SMTP_USER` |
+| `SMTP_HOST` | 可选。QQ 邮箱可不填，脚本会用 `smtp.qq.com` |
+| `SMTP_PORT` | 可选。默认 `465` |
+| `MAIL_FROM` | 可选。默认与 `SMTP_USER` 相同 |
+
+QQ 邮箱：在邮箱设置里开启 SMTP，把生成的授权码写入 `SMTP_PASS`。
+
 示例：
 
 ```text

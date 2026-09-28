@@ -4,6 +4,7 @@ auths/
 .env
 .env.*
 notify_config.json
+.checkin-mail-sent
 
 # python
 __pycache__/
