@@ -26,6 +26,7 @@ SITES = {
     "zaimanhua": "checkins.zaimanhua",
     "douyu": "checkins.douyu",
     "vqq": "checkins.vqq",
+    "aisearches": "checkins.aisearches",
 }
 
 # 配了其中任一 Secret（含 NAME_2 / 多行）才跑。第一个名字是文档里的主 Secret。
@@ -38,6 +39,7 @@ SITE_ENVS = {
     "zaimanhua": ["ZAIMANHUA_COOKIE"],
     "douyu": ["DOUYU_COOKIE"],
     "vqq": ["VQQ_COOKIE"],
+    "aisearches": ["AISEARCHES_COOKIE"],
 }
 
 

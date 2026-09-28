@@ -5,8 +5,10 @@ Writes auths/<site>_cookie.txt (Cookie header only). Prints names, never values.
 """
 from __future__ import annotations
 
+import json
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 SITES = {
@@ -40,10 +42,53 @@ SITES = {
         "domain": "qq.com",
         "need_substrings": ["v_vuserid"],
     },
+    "aisearches": {
+        "url": "https://aisearches.xyz/zh/signin?redirect=%2Fzh%2Fcheckin",
+        "domain": "aisearches.xyz",
+        "domains": ["aisearches.xyz", "aiero.cc"],
+        "need_substrings": [],
+        "verify": "aisearches",
+    },
 }
 
 PROFILE = Path.home() / ".workbuddy-github-checkin" / "browser-profile"
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _cookie_header(cookies: list[dict], domains: list[str]) -> str:
+    parts: list[str] = []
+    for item in cookies:
+        domain = item.get("domain") or ""
+        if any(d in domain for d in domains):
+            parts.append(f"{item['name']}={item['value']}")
+    return "; ".join(parts)
+
+
+def _aisearches_logged_in(cookies: list[dict]) -> bool:
+    header = _cookie_header(cookies, ["aisearches.xyz", "aiero.cc"])
+    if not header:
+        return False
+    req = urllib.request.Request(
+        "https://aisearches.xyz/go/api/account/profile",
+        headers={
+            "Cookie": header,
+            "User-Agent": "Mozilla/5.0",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+    except Exception:
+        return False
+    payload = data.get("data") if isinstance(data.get("data"), dict) else data
+    if not isinstance(payload, dict):
+        return False
+    if payload.get("is_trial_account") is True:
+        return False
+    if str(payload.get("name") or "") in ("", "Guest"):
+        return False
+    return bool(payload.get("id"))
 
 
 def main() -> int:
@@ -72,11 +117,19 @@ def main() -> int:
         saved = False
         while time.time() < deadline:
             cookies = ctx.cookies()
+            domains = list(cfg.get("domains") or [cfg["domain"]])
             host_cookies = [
-                c for c in cookies if cfg["domain"] in (c.get("domain") or "")
+                c for c in cookies if any(d in (c.get("domain") or "") for d in domains)
             ]
-            names = [c["name"] for c in host_cookies]
-            if all(any(sub.lower() in n.lower() for n in names) for sub in cfg["need_substrings"]):
+            if cfg.get("verify") == "aisearches":
+                ready = _aisearches_logged_in(cookies)
+            else:
+                names = [c["name"] for c in host_cookies]
+                ready = all(
+                    any(sub.lower() in n.lower() for n in names)
+                    for sub in cfg["need_substrings"]
+                )
+            if ready:
                 header = "; ".join(f"{c['name']}={c['value']}" for c in host_cookies)
                 out.write_text(header, encoding="utf-8")
                 print(f"SAVED fields={len(host_cookies)}", flush=True)

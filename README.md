@@ -240,6 +240,25 @@ Secret:
 main_login=qq; v_vuserid=example_vuserid; v_vusession=example_session; v_t_access_token=example_token
 ```
 
+## AI风月
+
+Secret：`AISEARCHES_COOKIE`
+
+```bash
+python tools/wait_login.py aisearches
+python tools/set_secret.py AISEARCHES_COOKIE auths/aisearches_cookie.txt
+```
+
+打开 https://aisearches.xyz/zh/signin 并登录。脚本检测到非游客账号后会保存 Cookie。签到接口是 `GET /console/api/sign_in`。
+
+示例：
+
+```text
+Name: AISEARCHES_COOKIE
+Secret:
+session=example_session; other_cookie=example
+```
+
 ## 多账号
 
 Cookie 和 token：
@@ -276,6 +295,7 @@ Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 | `zaimanhua` | 再漫画 | `ZAIMANHUA_COOKIE` | `token=example_token` | `python -m checkins.run_all zaimanhua` |
 | `douyu` | 斗鱼 | `DOUYU_COOKIE` | `acf_uid=10000; acf_auth=example_auth` | `python -m checkins.run_all douyu` |
 | `vqq` | 腾讯视频 | `VQQ_COOKIE` | `main_login=qq; v_vuserid=example_vuserid; v_vusession=example_session` | `python -m checkins.run_all vqq` |
+| `aisearches` | AI风月 | `AISEARCHES_COOKIE` | `session=example_session` | `python -m checkins.run_all aisearches` |
 
 一次跑多个渠道时，`sites` 填 `vqq tieba`，本地执行 `python -m checkins.run_all vqq tieba`。
 

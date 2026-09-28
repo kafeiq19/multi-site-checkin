@@ -74,6 +74,9 @@ jobs:
           VQQ_COOKIE: ${{ secrets.VQQ_COOKIE }}
           VQQ_COOKIE_2: ${{ secrets.VQQ_COOKIE_2 }}
           VQQ_COOKIE_3: ${{ secrets.VQQ_COOKIE_3 }}
+          AISEARCHES_COOKIE: ${{ secrets.AISEARCHES_COOKIE }}
+          AISEARCHES_COOKIE_2: ${{ secrets.AISEARCHES_COOKIE_2 }}
+          AISEARCHES_COOKIE_3: ${{ secrets.AISEARCHES_COOKIE_3 }}
           BARK_URL: ${{ secrets.BARK_URL }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
