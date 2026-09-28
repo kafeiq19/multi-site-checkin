@@ -4,7 +4,7 @@
   TIEBA_BDUSS     浏览器 Cookie 里的 BDUSS 值。多账号一行一个，或 TIEBA_BDUSS_2…
   TIEBA_COOKIES   完整 Cookie，同样一行一个。和 BDUSS 重复的账号只签一次。
 
-自动对全部关注吧签到。
+自动对关注吧签到，最多 200 个。
 """
 from __future__ import annotations
 
@@ -81,11 +81,11 @@ def _get_tbs(cookie: str) -> str:
 
 
 def _limit() -> int:
-    raw = os.environ.get("TIEBA_LIMIT", "800").strip()
+    raw = os.environ.get("TIEBA_LIMIT", "200").strip()
     try:
-        return max(1, min(int(raw), 800))
+        return max(1, min(int(raw), 200))
     except ValueError:
-        return 800
+        return 200
 
 
 def _client_post(url: str, params: dict[str, str], cookie: str) -> dict:

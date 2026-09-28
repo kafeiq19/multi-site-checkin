@@ -2,9 +2,9 @@ name: 多渠道每日签到
 
 on:
   schedule:
-    # 北京时间 09:00 = UTC 01:00；另加 12:00 兜底
-    - cron: '0 1 * * *'
-    - cron: '0 4 * * *'
+    # 北京时间 09:08 / 12:23；避开整点，降低定时任务被推迟的概率
+    - cron: '8 1 * * *'
+    - cron: '23 4 * * *'
   workflow_dispatch:
     inputs:
       sites:
