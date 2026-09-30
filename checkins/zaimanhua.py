@@ -6,15 +6,16 @@
 
 逻辑：
   1. 从 Cookie 解析 token
-  2. GET /lpi/v1/task/list
-  3. 领取 status=2 的任务奖励（含「到此一游」签到任务 id=8）
+  2. POST /lpi/v1/task/sign_in   ← 真正的每日签到
+  3. GET  /lpi/v1/task/list
+  4. 领取 status=2 的任务奖励（含「到此一游」签到任务 id=8）
 """
 from __future__ import annotations
 
 import json
 from urllib.parse import unquote
 
-from .http_util import get_text, post_json, request
+from .http_util import get_text, post_json
 
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -66,6 +67,27 @@ def _list_tasks(token: str) -> list[dict]:
     return [t for t in tasks if isinstance(t, dict)]
 
 
+def _sign_in(token: str) -> tuple[bool, str]:
+    """调用真正的每日签到接口。"""
+    headers = {**_headers(token), "Content-Type": "application/json"}
+    try:
+        status, data = post_json(
+            "https://i.zaimanhua.com/lpi/v1/task/sign_in",
+            {},
+            headers=headers,
+        )
+    except Exception as e:
+        return False, f"签到请求异常: {e}"
+    if not isinstance(data, dict):
+        return False, f"签到返回非 JSON (HTTP {status})"
+    errmsg = str(data.get("errmsg") or data.get("message") or "")
+    if data.get("errno") == 0 or data.get("code") == 0:
+        return True, "签到成功"
+    if any(s in errmsg for s in ("已签到", "已经签到", "重复签到", "今日已签")):
+        return True, "今日已签到"
+    return False, errmsg or f"签到失败 errno={data.get('errno')} HTTP {status}"
+
+
 def _claim(token: str, task_id) -> tuple[bool, str]:
     headers = {**_headers(token), "Content-Type": "application/json"}
     for path in ("task/receive", "task/claim", "task/get_reward"):
@@ -101,11 +123,15 @@ def run() -> list[dict]:
         if not token:
             results.append({"ok": False, "msg": f"再漫画#{idx}: Cookie 中未找到 token"})
             continue
+
+        # 1) 先真正签到
+        sign_ok, sign_msg = _sign_in(token)
+
+        # 2) 再领任务奖励
         tasks = _list_tasks(token)
-        if not tasks:
-            results.append({"ok": False, "msg": f"再漫画#{idx}: 任务列表为空/token 失效"})
-            continue
         claimed = []
+        if not tasks:
+            claimed.append("任务列表为空")
         for t in tasks:
             tid = t.get("id") or t.get("taskId")
             name = t.get("title") or t.get("name") or t.get("taskName") or str(tid)
@@ -117,8 +143,12 @@ def run() -> list[dict]:
                 claimed.append(f"{name}:已领")
             elif tid == CHECKIN_TASK_ID:
                 claimed.append(f"{name}:未完成(status={st})")
+
+        parts = [f"签到:{sign_msg}"]
+        if claimed:
+            parts.append("奖励:" + "; ".join(claimed))
         results.append({
-            "ok": any("OK" in x or "已领" in x for x in claimed),
-            "msg": f"再漫画#{idx}: " + ("; ".join(claimed) if claimed else "无变化"),
+            "ok": sign_ok,
+            "msg": f"再漫画#{idx}: " + " | ".join(parts),
         })
     return results
