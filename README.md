@@ -22,7 +22,7 @@
 4. 点击 **New repository secret**。Name 填写下面某个渠道的 Secret 名，Secret 粘贴凭证原文。不加引号，也不加 `Cookie:` 前缀。需要几个渠道就建几个。每个渠道的取法和示例在后文。
 5. 回到 **Actions → 多渠道每日签到 → Run workflow**。Branch 选 `main`。`sites` 留空表示跑默认渠道（`pojie52 zaimanhua`）；只跑其他部分时按空格填写站点名，例如 `tieba smzdm`。点击绿色的 **Run workflow**。
 6. 在运行列表里点开这一次，再点开 **执行签到**。看到 `[OK]` 即该渠道已签到或今天已经签过。`[skip]` 表示对应 Secret 还没配。
-7. 手动跑通之后，每天北京时间 09:08 会自动运行，不需要再点。仓库连续 60 天没有任何提交或手动运行时，GitHub 会暂停定时任务，到 Actions 里再手动跑一次即可恢复。
+7. 手动跑通之后，每天北京时间 09:08 会自动运行，不需要再点。GitHub 高峰期可能把定时任务推迟或丢弃，一般会在几小时内补跑；若当天始终没跑，到 Actions 里手动 Run 一次即可。仓库连续 60 天没有任何活动时，GitHub 会停用 schedule，到 Actions 里点 **Enable workflow** 恢复（本仓库另有 `keepalive` 工作流定期提交心跳，降低被停用概率）。
 
 用命令写入 Secret 时，在仓库根目录执行。令牌需要目标仓库的 Secrets 写权限。`GH_REPO` 必填。
 
