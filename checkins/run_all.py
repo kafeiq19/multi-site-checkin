@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""多渠道每日签到的统一入口。WorkBuddy 只是其中一个渠道。
+"""多渠道每日签到的统一入口。
+
+默认只跑 52破解（pojie52）和 再漫画（zaimanhua）。
+其他站点仍可显式指定，例如: python -m checkins.run_all tieba smzdm
 
 用法:
   python -m checkins.run_all
-  python -m checkins.run_all skland pojie52
+  python -m checkins.run_all pojie52 zaimanhua
   python -m checkins.run_all --list
 """
 from __future__ import annotations
@@ -16,6 +19,9 @@ import time
 
 from .accounts import has_any
 
+# 不传 sites 时默认只跑这两个
+DEFAULT_SITES = ("pojie52", "zaimanhua")
+
 # site_key -> module name
 SITES = {
     "workbuddy": "workbuddy_checkin",  # special-cased below
@@ -25,7 +31,6 @@ SITES = {
     "tsdm": "checkins.tsdm",
     "zaimanhua": "checkins.zaimanhua",
     "douyu": "checkins.douyu",
-    "vqq": "checkins.vqq",
     "aisearches": "checkins.aisearches",
     "heybox": "checkins.heybox",
     "manga": "checkins.manga",
@@ -42,7 +47,6 @@ SITE_ENVS = {
     "tsdm": ["TSDM_COOKIE"],
     "zaimanhua": ["ZAIMANHUA_COOKIE"],
     "douyu": ["DOUYU_COOKIE"],
-    "vqq": ["VQQ_COOKIE"],
     "aisearches": ["AISEARCHES_COOKIE"],
     "heybox": ["HEYBOX_COOKIE"],
     "manga": ["MANGA_COOKIE"],
@@ -97,7 +101,7 @@ def _log(lines: list[str], text: str) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="多站点每日签到")
-    ap.add_argument("sites", nargs="*", help="站点 key；默认全部已配置的")
+    ap.add_argument("sites", nargs="*", help=f"站点 key；默认只跑 {' '.join(DEFAULT_SITES)}")
     ap.add_argument("--list", action="store_true", help="列出站点与配置状态")
     ap.add_argument("--force", action="store_true", help="忽略 Secret 缺失也执行")
     args = ap.parse_args()
@@ -116,7 +120,7 @@ def main() -> int:
     total_fail = 0
     code = 0
     try:
-        targets = args.sites or [k for k in SITES if configured[k] or args.force]
+        targets = args.sites or [k for k in DEFAULT_SITES if configured[k] or args.force]
         if not targets:
             _log(lines, "没有已配置的站点。请设置相关 Secret，或用 --force。")
             _log(lines, "站点与 Secret 对照:")

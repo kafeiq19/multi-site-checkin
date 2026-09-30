@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       sites:
-        description: '要跑的站点（空格分隔，空=全部已配置）'
+        description: '要跑的站点（空格分隔，空=默认 pojie52 zaimanhua）'
         required: false
         default: ''
 
@@ -71,9 +71,6 @@ jobs:
           DOUYU_COOKIE: ${{ secrets.DOUYU_COOKIE }}
           DOUYU_COOKIE_2: ${{ secrets.DOUYU_COOKIE_2 }}
           DOUYU_COOKIE_3: ${{ secrets.DOUYU_COOKIE_3 }}
-          VQQ_COOKIE: ${{ secrets.VQQ_COOKIE }}
-          VQQ_COOKIE_2: ${{ secrets.VQQ_COOKIE_2 }}
-          VQQ_COOKIE_3: ${{ secrets.VQQ_COOKIE_3 }}
           AISEARCHES_COOKIE: ${{ secrets.AISEARCHES_COOKIE }}
           AISEARCHES_COOKIE_2: ${{ secrets.AISEARCHES_COOKIE_2 }}
           AISEARCHES_COOKIE_3: ${{ secrets.AISEARCHES_COOKIE_3 }}
@@ -102,7 +99,7 @@ jobs:
           if [ -n "$SITES" ]; then
             python -m checkins.run_all $SITES
           else
-            python -m checkins.run_all
+            python -m checkins.run_all pojie52 zaimanhua
           fi
 
       - name: 补发失败邮件

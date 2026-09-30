@@ -20,7 +20,7 @@
 2. 打开仓库的 **Actions**。如果页面提示工作流未启用，点击 **I understand my workflows, go ahead and enable them**。
 3. 左侧会出现 **多渠道每日签到**。先不要运行，回到仓库 **Settings → Secrets and variables → Actions**。
 4. 点击 **New repository secret**。Name 填写下面某个渠道的 Secret 名，Secret 粘贴凭证原文。不加引号，也不加 `Cookie:` 前缀。需要几个渠道就建几个。每个渠道的取法和示例在后文。
-5. 回到 **Actions → 多渠道每日签到 → Run workflow**。Branch 选 `main`。`sites` 留空表示跑所有已配置渠道；只跑一部分时按空格填写站点名，例如 `vqq tieba`。点击绿色的 **Run workflow**。
+5. 回到 **Actions → 多渠道每日签到 → Run workflow**。Branch 选 `main`。`sites` 留空表示跑默认渠道（`pojie52 zaimanhua`）；只跑其他部分时按空格填写站点名，例如 `tieba smzdm`。点击绿色的 **Run workflow**。
 6. 在运行列表里点开这一次，再点开 **执行签到**。看到 `[OK]` 即该渠道已签到或今天已经签过。`[skip]` 表示对应 Secret 还没配。
 7. 手动跑通之后，每天北京时间 09:08 会自动运行，不需要再点。仓库连续 60 天没有任何提交或手动运行时，GitHub 会暂停定时任务，到 Actions 里再手动跑一次即可恢复。
 
@@ -221,25 +221,6 @@ Secret:
 acf_uid=10000; acf_auth=example_auth; acf_stk=example_stk; acf_biz=example_biz; acf_ct=example_ct; acf_ltkid=example_ltkid
 ```
 
-## 腾讯视频
-
-Secret：`VQQ_COOKIE`
-
-```bash
-python tools/wait_login.py vqq
-python tools/set_secret.py VQQ_COOKIE auths/vqq_cookie.txt
-```
-
-打开 https://v.qq.com/ 并登录。Cookie 需包含 `v_vuserid`。
-
-示例：
-
-```text
-Name: VQQ_COOKIE
-Secret:
-main_login=qq; v_vuserid=example_vuserid; v_vusession=example_session; v_t_access_token=example_token
-```
-
 ## AI风月
 
 Secret：`AISEARCHES_COOKIE`
@@ -365,30 +346,29 @@ htVC_2132_saltkey=account_2_saltkey; htVC_2132_auth=account_2_auth
 
 Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 
-`sites` 留空时运行全部已配置渠道。只跑部分渠道时填写站点名，空格分隔，例如 `vqq tieba`。
+`sites` 留空时只跑默认渠道：`pojie52 zaimanhua`（52破解、再漫画）。只跑其他渠道时填写站点名，空格分隔，例如 `tieba smzdm`。
 
 | 站点名 | 渠道 | Secret | 凭证示例 | 本地命令示例 |
 |---|---|---|---|---|
+| `pojie52` | 吾爱破解 | `POJIE_COOKIE` | `htVC_2132_saltkey=example_saltkey; htVC_2132_auth=example_auth` | `python -m checkins.run_all pojie52` |
+| `zaimanhua` | 再漫画 | `ZAIMANHUA_COOKIE` | `token=example_token` | `python -m checkins.run_all zaimanhua` |
 | `workbuddy` | WorkBuddy | `WORKBUDDY_AUTH` | `{"auth":{"accessToken":"your-access-token","refreshToken":"your-refresh-token"},"account":{"uid":"your-uid"}}` | `python -m checkins.run_all workbuddy` |
 | `skland` | 森空岛 | `SKLAND_TOKEN` | `your-skland-token` | `python -m checkins.run_all skland` |
 | `tieba` | 百度贴吧 | `TIEBA_COOKIES` | `BDUSS=example_bduss; STOKEN=example_stoken` | `python -m checkins.run_all tieba` |
-| `pojie52` | 吾爱破解 | `POJIE_COOKIE` | `htVC_2132_saltkey=example_saltkey; htVC_2132_auth=example_auth` | `python -m checkins.run_all pojie52` |
 | `tsdm` | 天使动漫 | `TSDM_COOKIE` | `Ystv_2132_saltkey=example_saltkey; Ystv_2132_auth=example_auth` | `python -m checkins.run_all tsdm` |
-| `zaimanhua` | 再漫画 | `ZAIMANHUA_COOKIE` | `token=example_token` | `python -m checkins.run_all zaimanhua` |
 | `douyu` | 斗鱼 | `DOUYU_COOKIE` | `acf_uid=10000; acf_auth=example_auth` | `python -m checkins.run_all douyu` |
-| `vqq` | 腾讯视频 | `VQQ_COOKIE` | `main_login=qq; v_vuserid=example_vuserid; v_vusession=example_session` | `python -m checkins.run_all vqq` |
 | `aisearches` | AI风月 | `AISEARCHES_COOKIE` | `session=example_session` | `python -m checkins.run_all aisearches` |
 | `heybox` | 小黑盒 | `HEYBOX_COOKIE` | `pkey=example_pkey` | `python -m checkins.run_all heybox` |
 | `manga` | 哔哩哔哩漫画 | `MANGA_COOKIE` | `SESSDATA=example_sessdata` | `python -m checkins.run_all manga` |
 | `smzdm` | 什么值得买 | `SMZDM_COOKIE` | `sess=example_sess` | `python -m checkins.run_all smzdm` |
 | `pica` | 哔咔 | `PICA_AUTH` | `your-email@example.com,your-password` | `python -m checkins.run_all pica` |
 
-一次跑多个渠道时，`sites` 填 `vqq tieba`，本地执行 `python -m checkins.run_all vqq tieba`。
+一次跑多个渠道时，`sites` 填 `pojie52 zaimanhua`，本地执行 `python -m checkins.run_all pojie52 zaimanhua`。
 
 本地试跑时，环境变量名与 Secret 名相同。
 
 ```bash
 python -m checkins.run_all --list
-python -m checkins.run_all vqq
+python -m checkins.run_all zaimanhua
 python -m checkins.run_all
 ```

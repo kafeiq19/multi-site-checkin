@@ -37,11 +37,6 @@ SITES = {
         "domain": "douyu.com",
         "need_substrings": ["acf_uid", "acf_auth"],
     },
-    "vqq": {
-        "url": "https://v.qq.com/",
-        "domain": "qq.com",
-        "need_substrings": ["v_vuserid"],
-    },
     "aisearches": {
         "url": "https://aisearches.xyz/zh/signin?redirect=%2Fzh%2Fcheckin",
         "domain": "aisearches.xyz",
