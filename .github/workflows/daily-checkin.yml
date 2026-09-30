@@ -1,15 +1,15 @@
 name: 多渠道每日签到
 
 on:
-  schedule:
-    # 北京时间 09:08；避开整点，降低定时任务被推迟的概率
-    - cron: '8 1 * * *'
   workflow_dispatch:
     inputs:
       sites:
         description: '要跑的站点（空格分隔，空=默认 pojie52 zaimanhua）'
         required: false
         default: ''
+  schedule:
+    # 北京时间 09:08（UTC 01:08）。避开整点，降低高峰期被丢弃概率。
+    - cron: "8 1 * * *"
 
 concurrency:
   group: daily-checkin
