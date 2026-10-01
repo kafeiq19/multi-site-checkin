@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       sites:
-        description: '要跑的站点（空格分隔，空=默认 pojie52 zaimanhua）'
+        description: '要跑的站点（空格分隔，空=全部已配置渠道，贴吧最后）'
         required: false
         default: ''
   schedule:
@@ -99,7 +99,7 @@ jobs:
           if [ -n "$SITES" ]; then
             python -m checkins.run_all $SITES
           else
-            python -m checkins.run_all pojie52 zaimanhua
+            python -m checkins.run_all
           fi
 
       - name: 补发失败邮件

@@ -20,7 +20,7 @@
 2. 打开仓库的 **Actions**。如果页面提示工作流未启用，点击 **I understand my workflows, go ahead and enable them**。
 3. 左侧会出现 **多渠道每日签到**。先不要运行，回到仓库 **Settings → Secrets and variables → Actions**。
 4. 点击 **New repository secret**。Name 填写下面某个渠道的 Secret 名，Secret 粘贴凭证原文。不加引号，也不加 `Cookie:` 前缀。需要几个渠道就建几个。每个渠道的取法和示例在后文。
-5. 回到 **Actions → 多渠道每日签到 → Run workflow**。Branch 选 `main`。`sites` 留空表示跑默认渠道（`pojie52 zaimanhua`）；只跑其他部分时按空格填写站点名，例如 `tieba smzdm`。点击绿色的 **Run workflow**。
+5. 回到 **Actions → 多渠道每日签到 → Run workflow**。Branch 选 `main`。`sites` 留空表示跑全部已配置渠道（贴吧最后跑）；只跑一部分时按空格填写站点名，例如 `tieba smzdm`。点击绿色的 **Run workflow**。
 6. 在运行列表里点开这一次，再点开 **执行签到**。看到 `[OK]` 即该渠道已签到或今天已经签过。`[skip]` 表示对应 Secret 还没配。
 7. 手动跑通之后，每天北京时间 09:08 会自动运行，不需要再点。GitHub 高峰期可能把定时任务推迟或丢弃，一般会在几小时内补跑；若当天始终没跑，到 Actions 里手动 Run 一次即可。仓库连续 60 天没有任何活动时，GitHub 会停用 schedule，到 Actions 里点 **Enable workflow** 恢复（本仓库另有 `keepalive` 工作流定期提交心跳，降低被停用概率）。
 
@@ -346,7 +346,7 @@ htVC_2132_saltkey=account_2_saltkey; htVC_2132_auth=account_2_auth
 
 Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 
-`sites` 留空时只跑默认渠道：`pojie52 zaimanhua`（52破解、再漫画）。只跑其他渠道时填写站点名，空格分隔，例如 `tieba smzdm`。
+`sites` 留空时跑全部已配置渠道。腾讯视频（`vqq`）已停用，不会签到；贴吧最慢，固定排在最后跑。只跑部分渠道时填写站点名，空格分隔，例如 `tieba smzdm`。
 
 | 站点名 | 渠道 | Secret | 凭证示例 | 本地命令示例 |
 |---|---|---|---|---|
@@ -363,7 +363,7 @@ Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 | `smzdm` | 什么值得买 | `SMZDM_COOKIE` | `sess=example_sess` | `python -m checkins.run_all smzdm` |
 | `pica` | 哔咔 | `PICA_AUTH` | `your-email@example.com,your-password` | `python -m checkins.run_all pica` |
 
-一次跑多个渠道时，`sites` 填 `pojie52 zaimanhua`，本地执行 `python -m checkins.run_all pojie52 zaimanhua`。
+一次跑多个渠道时，`sites` 填 `tsdm douyu`，本地执行 `python -m checkins.run_all tsdm douyu`。
 
 本地试跑时，环境变量名与 Secret 名相同。
 
