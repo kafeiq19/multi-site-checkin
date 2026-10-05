@@ -132,6 +132,26 @@ your-skland-token-1
 your-skland-token-2
 ```
 
+## 绅士之庭
+
+Secret：`GMGARD_COOKIE`
+
+打开 https://gmgard.us/ 并登录。把任意已登录请求的 Cookie 整段复制进来，必须含
+`.AspNetCore.Identity.Application`（防伪 Cookie 之类带上就行）。也可以用辅助工具抓：
+
+```bash
+python tools/wait_login.py gmgard
+python tools/set_secret.py GMGARD_COOKIE auths/gmgard_cookie.txt
+```
+
+站点是 Identity 滚动续期 Cookie：签到响应发了新 Cookie 会自动存到 `auths/gmgard_state.json`
+（auths/ 已被 Actions 缓存，跨运行保留），Secret 里的旧 Cookie 到期失效后自动改用续期后的，
+不用频繁重抓；重新抓了 Cookie 更新 Secret 则以 Secret 为准。
+
+```bash
+python -m checkins.run_all gmgard
+```
+
 ## 百度贴吧
 
 Secret：`TIEBA_COOKIES`
@@ -392,6 +412,7 @@ Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 | `zaimanhua` | 再漫画 | `ZAIMANHUA_COOKIE` | `token=example_token` | `python -m checkins.run_all zaimanhua` |
 | `workbuddy` | WorkBuddy | `WORKBUDDY_AUTH` | `{"auth":{"accessToken":"your-access-token","refreshToken":"your-refresh-token"},"account":{"uid":"your-uid"}}` | `python -m checkins.run_all workbuddy` |
 | `skland` | 森空岛 | `SKLAND_TOKEN` | `your-skland-token` | `python -m checkins.run_all skland` |
+| `gmgard` | 绅士之庭 | `GMGARD_COOKIE` | `.AspNetCore.Identity.Application=example_cookie` | `python -m checkins.run_all gmgard` |
 | `tieba` | 百度贴吧 | `TIEBA_COOKIES` | `BDUSS=example_bduss; STOKEN=example_stoken` | `python -m checkins.run_all tieba` |
 | `tsdm` | 天使动漫 | `TSDM_COOKIE` | `Ystv_2132_saltkey=example_saltkey; Ystv_2132_auth=example_auth` | `python -m checkins.run_all tsdm` |
 | `sstm` | 绅士同盟（SS同盟） | `SSTM_COOKIE` | `ips4_login_key=example_login_key; ips4_member_id=123456` | `python -m checkins.run_all sstm` |

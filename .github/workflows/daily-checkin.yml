@@ -86,6 +86,9 @@ jobs:
           PICA_AUTH: ${{ secrets.PICA_AUTH }}
           PICA_AUTH_2: ${{ secrets.PICA_AUTH_2 }}
           PICA_AUTH_3: ${{ secrets.PICA_AUTH_3 }}
+          GMGARD_COOKIE: ${{ secrets.GMGARD_COOKIE }}
+          GMGARD_COOKIE_2: ${{ secrets.GMGARD_COOKIE_2 }}
+          GMGARD_COOKIE_3: ${{ secrets.GMGARD_COOKIE_3 }}
           BARK_URL: ${{ secrets.BARK_URL }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}

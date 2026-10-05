@@ -60,6 +60,11 @@ SITES = {
         "domain": "smzdm.com",
         "need_substrings": ["sess"],
     },
+    "gmgard": {
+        "url": "https://gmgard.us/Account/Login",
+        "domain": "gmgard.us",
+        "need_substrings": [".AspNetCore.Identity.Application"],
+    },
 }
 
 PROFILE = Path.home() / ".workbuddy-github-checkin" / "browser-profile"

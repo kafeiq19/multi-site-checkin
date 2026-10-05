@@ -32,6 +32,7 @@ SITES = {
     "manga": "checkins.manga",
     "smzdm": "checkins.smzdm",
     "pica": "checkins.pica",
+    "gmgard": "checkins.gmgard",
 }
 
 # 配了其中任一 Secret（含 NAME_2 / 多行）才跑。第一个名字是文档里的主 Secret。
@@ -48,6 +49,7 @@ SITE_ENVS = {
     "manga": ["MANGA_COOKIE"],
     "smzdm": ["SMZDM_COOKIE"],
     "pica": ["PICA_AUTH"],
+    "gmgard": ["GMGARD_COOKIE"],
 }
 
 
