@@ -4,10 +4,11 @@
   SKLAND_TOKEN   超鹰角账号 token（登录接口 type=0）
                  多账号：一行一个，或 SKLAND_TOKEN_2、_3…
 可选:
-  SKLAND_UIDS    逗号/分号/空格分隔，过滤要签的角色。明日方舟填游戏 UID，
-                 终末地填角色 roleId（森空岛绑定数据里的 roleId）。
-                 多账号时这是所有账号共用的过滤名单；不填则每个 token
-                 签自己绑定列表里的全部角色
+  SKLAND_UIDS           逗号/分号/空格分隔的明日方舟游戏 UID，只签名单里的。
+                        多账号时这是所有账号共用的过滤名单；不填则每个 token
+                        签自己绑定列表里的全部 UID
+  SKLAND_ENDFIELD_UIDS  逗号/分号/空格分隔的终末地 roleId，只签名单里的；
+                        不填则全部绑定角色都签
 
 接口参考: Yanstory/skland-checkin-ghaction / skyland-auto-sign
 终末地接口参考: AEtherside/skland-daily-attendance (skland-kit)
@@ -200,14 +201,13 @@ def _run_token(token: str) -> list[dict]:
     if not apps:
         return [{"ok": False, "msg": "绑定列表为空，请先在森空岛绑定角色"}]
 
-    want = os.environ.get("SKLAND_UIDS", "").strip()
-    wanted = set(re.split(r"[;,\s]+", want)) - {""} if want else None
-
     results: list[dict] = []
 
-    # 明日方舟：一个绑定即一个角色，用 uid 过滤
+    # 明日方舟：一个绑定即一个角色，SKLAND_UIDS 按 uid 过滤
     ak_all = apps.get("arknights") or []
-    if wanted is not None:
+    want = os.environ.get("SKLAND_UIDS", "").strip()
+    if want:
+        wanted = set(re.split(r"[;,\s]+", want)) - {""}
         ak_targets = [b for b in ak_all if b.get("uid") in wanted]
         if ak_all and not ak_targets:
             results.append({"ok": False, "msg": "SKLAND_UIDS 没有匹配到明日方舟角色"})
@@ -223,12 +223,14 @@ def _run_token(token: str) -> list[dict]:
             results.append({"ok": False, "msg": f"UID:{uid} 异常: {e}"})
         time.sleep(2)
 
-    # 终末地：一个绑定可含多个角色，逐角色签，用 roleId 过滤
+    # 终末地：一个绑定可含多个角色，默认全部签；SKLAND_ENDFIELD_UIDS 按 roleId 过滤
     ef_all = [(p, r) for p in (apps.get("endfield") or []) for r in (p.get("roles") or [])]
-    if wanted is not None:
-        ef_targets = [(p, r) for p, r in ef_all if str(r.get("roleId", "")) in wanted]
+    want_ef = os.environ.get("SKLAND_ENDFIELD_UIDS", "").strip()
+    if want_ef:
+        wanted_ef = set(re.split(r"[;,\s]+", want_ef)) - {""}
+        ef_targets = [(p, r) for p, r in ef_all if str(r.get("roleId", "")) in wanted_ef]
         if ef_all and not ef_targets:
-            results.append({"ok": False, "msg": "SKLAND_UIDS 没有匹配到终末地角色（终末地要填 roleId）"})
+            results.append({"ok": False, "msg": "SKLAND_ENDFIELD_UIDS 没有匹配到终末地角色"})
     else:
         ef_targets = ef_all
     for player, role in ef_targets:

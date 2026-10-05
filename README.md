@@ -107,7 +107,9 @@ Secret：`SKLAND_TOKEN`
 
 会自动签到明日方舟和明日方舟：终末地（森空岛里绑定了哪个就签哪个，角色逐个签）。
 
-只签部分角色时，另加 Secret `SKLAND_UIDS`，多个用逗号分隔。明日方舟填游戏 UID，终末地填角色 roleId（森空岛 API 绑定数据里的 `roleId`）。该项对全部 token 生效。各账号签自己的角色时不要填写。
+可选 Secret `SKLAND_UIDS`：只签部分明日方舟角色时填，多个 UID 用逗号分隔。该项对全部
+token 生效。各账号签自己的角色时不要填写。终末地默认全部绑定角色都签，要过滤的话另加
+Secret `SKLAND_ENDFIELD_UIDS`，填终末地的 roleId。
 
 示例：
 
