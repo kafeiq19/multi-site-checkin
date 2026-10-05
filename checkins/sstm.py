@@ -12,8 +12,10 @@
   * 定时任务（schedule）会正常跑 sstm，但**每个账号每天最多签到一次**。
   * 手动触发（workflow_dispatch）且 sites 入参为空时 **不跑 sstm**（它会以你的账号公开发帖，
     必须显式点名）。要手动跑就填 `sstm`。
-  * 「每天最多一次」由 auths/sstm_state.json 记录（auths/ 已被 Actions 缓存），
-    当天已成功就不再发帖。要强行重跑设 SSTM_FORCE=1。
+  * 「每天最多一次」有两层：① auths/sstm_state.json（auths/ 已被 Actions 缓存）记录当天已成功；
+    ② 站点侧判重——翻个人资料页的帖子流，看今天有没有回过这个签到帖，能挡住"你在浏览器里
+    手动签过、但缓存里没有记录"的情况。SSTM_FORCE=1 只绕过第 ① 层。
+  * 日期一律按**北京时间**算（GitHub runner 是 UTC，凌晨手动跑不会找错天）。
 
 需要 Secret:
   SSTM_COOKIE   浏览器 Cookie，至少含 ips4_login_key、ips4_member_id、ips4_device_key、ips4_ss_id
@@ -35,7 +37,7 @@ import hashlib
 import json
 import os
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from .http_util import get_text, post_form
 
@@ -58,6 +60,14 @@ REMAIN_RE = re.compile(r"还剩\s*([\d,]+)\s*份")
 PACKET_RE = re.compile(r"回复即可获得")
 LOCKED_RE = re.compile(r"(主题已锁定|该主题已关闭|不能再回复|你无权回复)")
 FALSEY = ("", "0", "false", "False", "no", "off")
+
+# 论坛的"天"按北京时间算，而 GitHub runner 是 UTC：凌晨手动跑会差一天，所以统一走这里
+CN_TZ = timezone(timedelta(hours=8))
+
+
+def today_cn() -> date:
+    """北京时间的今天。"""
+    return datetime.now(timezone.utc).astimezone(CN_TZ).date()
 
 
 # --------------------------------------------------------------------------- 解析
@@ -300,6 +310,69 @@ def guard(state: dict, keys: list[str], today_str: str) -> dict | None:
     }
 
 
+def member_id_of(cookie: str) -> str:
+    m = re.search(r"ips4_member_id=(\d+)", cookie or "")
+    return m.group(1) if m else ""
+
+
+def profile_url_from(html: str, member_id: str, base: str) -> str:
+    """从页面顶栏取本账号的个人资料页链接。"""
+    if not member_id:
+        return ""
+    m = re.search(r"href=['\"]([^'\"]*/profile/" + re.escape(member_id) + r"-[^'\"]*/)['\"]", html or "")
+    if not m:
+        return ""
+    url = m.group(1)
+    return url if url.startswith("http") else base + url
+
+
+def _utc_to_cn_date(value: str) -> date | None:
+    try:
+        stamp = datetime.fromisoformat((value or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return stamp.astimezone(CN_TZ).date()
+
+
+def posted_in_topic_on(profile_html: str, topic: str, day: date) -> bool:
+    """个人资料页的帖子流里，有没有「day 那天发在 topic 里」的帖子。
+
+    条目形如 <li data-rowID='19114313'>…<a href='…/topic/383298-…?do=findComment&comment=19114313'>
+    …<time datetime='2026-10-05T09:08:11Z'>，datetime 是 UTC。
+    """
+    if not topic:
+        return False
+    chunks = re.split(r"data-rowID=['\"]\d+['\"]", profile_html or "")
+    for chunk in chunks[1:]:
+        link = re.search(r"href=['\"]([^'\"]*?/topic/(\d+)[^'\"]*)['\"]", chunk)
+        if not link or link.group(2) != str(topic):
+            continue
+        stamp = re.search(r"<time[^>]*datetime=['\"]([^'\"]+)['\"]", chunk)
+        if stamp and _utc_to_cn_date(stamp.group(1)) == day:
+            return True
+    return False
+
+
+def already_signed_today(cookie: str, headers: dict, base: str, topic_html: str,
+                         topic: str, timeout: int = 20) -> bool | None:
+    """站点侧判重：今天是否已经在这个签到帖里回复过。
+
+    站点没有「已签到」标记，但个人资料页的「帖子」列表会列出自己的回复（时间倒序、带时间戳），
+    所以能看出今天有没有回过这个帖子。判断不了时返回 None —— 只拦 True，避免误判漏签。
+    """
+    profile = profile_url_from(topic_html, member_id_of(cookie), base)
+    if not profile:
+        return None
+    status, page = get_text(
+        profile.rstrip("/") + "/content/?type=forums_topic_post", headers=headers, timeout=timeout
+    )
+    if status != 200:
+        return None
+    return posted_in_topic_on(page, topic, today_cn())
+
+
 # --------------------------------------------------------------------------- 主流程
 
 
@@ -315,11 +388,9 @@ def _headers(cookie: str) -> dict[str, str]:
 
 
 def _run_one(cookie: str) -> list[dict]:
-    from datetime import datetime
-
     base = os.environ.get("SSTM_BASE", BASE_DEFAULT).rstrip("/")
     headers = _headers(cookie)
-    today = date.today()
+    today = today_cn()
     today_str = today.isoformat()
     template = os.environ.get("SSTM_MESSAGE", DEFAULT_MESSAGE)
     try:
@@ -375,6 +446,28 @@ def _run_one(cookie: str) -> list[dict]:
             }
         ]
 
+    # 站点侧判重：站点没有「已签到」标记，但资料页帖子流能看出今天是否已在此帖回复。
+    # 这一层能挡住"你在浏览器里手动签过、缓存里却没记录"的情况。
+    try:
+        site_done = already_signed_today(cookie, headers, base, topic, topic_id(topic_url))
+    except Exception:  # noqa: BLE001 - 判重失败不该影响签到
+        site_done = None
+    if site_done:
+        stamp = datetime.now(CN_TZ).isoformat(timespec="seconds")
+        write_record(
+            load_state(),
+            keys[0],
+            {
+                "date": today_str,
+                "status": "ok",
+                "at": stamp,
+                "topic": topic_id(topic_url),
+                "who": who,
+                "note": "站点侧检测到今日已在该帖回复",
+            },
+        )
+        return [{"ok": True, "msg": f"SSTM: {who} 今天已在本帖回复过（资料页帖子流里有今天的记录），跳过"}]
+
     left_before = packet_left(topic)
     if PACKET_RE.search(topic) and left_before == 0:
         return [{"ok": True, "msg": "SSTM: 红包已领完，跳过（不是配置问题）"}]
@@ -384,7 +477,7 @@ def _run_one(cookie: str) -> list[dict]:
     payload = dict(form)
     payload[editor] = f"<p>{message}</p>"
 
-    stamp = datetime.now().isoformat(timespec="seconds")
+    stamp = datetime.now(CN_TZ).isoformat(timespec="seconds")
     status, after = post_form(topic_url, payload, headers=headers)
     if status != 200:
         write_record(
@@ -441,7 +534,7 @@ def _self_check() -> None:
     """离线自测：只验证解析与「每天一次」逻辑，不联网、不发帖。"""
     import tempfile
 
-    today = date.today()
+    today = today_cn()
     pat = date_tag(today)
     listing = f"""
     <html><body>
@@ -547,6 +640,38 @@ def _self_check() -> None:
         # 昨天的记录不该拦住今天
         write_record(load_state(), "id:777", {"date": (today - timedelta(days=1)).isoformat(), "status": "ok"})
         assert guard(load_state(), ["id:777"], today.isoformat()) is None
+
+    # 北京时间的"今天"（runner 是 UTC）
+    assert _utc_to_cn_date("2026-10-05T09:08:11Z") == date(2026, 10, 5)
+    assert _utc_to_cn_date("2026-10-04T16:30:00Z") == date(2026, 10, 5), "北京凌晨 00:30 要算 10-05"
+    assert _utc_to_cn_date("2026-10-04T15:59:00Z") == date(2026, 10, 4)
+    assert _utc_to_cn_date("不是时间") is None
+
+    # 站点侧判重：个人资料页帖子流
+    profile_html = """
+    <li class='ipsMargin' data-rowID='19114313'>
+      <a href='https://sstm.moe/topic/383298-x/?do=findComment&amp;comment=19114313'>发布于
+        <time datetime='2026-10-05T09:08:11Z' title='2026年10月05日 17:08'>18 分钟前</time></a>
+      <div data-role='commentContent'><p>签到喵~【2026/10/5】</p></div>
+    </li>
+    <li class='ipsMargin' data-rowID='19000000'>
+      <a href='https://sstm.moe/topic/383269-y/?do=findComment&amp;comment=19000000'>发布于
+        <time datetime='2026-10-05T02:00:00Z' title='2026年10月05日 10:00'>10 小时前</time></a>
+    </li>
+    """
+    assert posted_in_topic_on(profile_html, "383298", date(2026, 10, 5)) is True
+    assert posted_in_topic_on(profile_html, "383298", date(2026, 10, 4)) is False, "日期不符不该算"
+    assert posted_in_topic_on(profile_html, "999999", date(2026, 10, 5)) is False, "别的帖子不该算"
+    assert posted_in_topic_on("<html>空</html>", "383298", date(2026, 10, 5)) is False
+    assert posted_in_topic_on(profile_html, "", date(2026, 10, 5)) is False
+    midnight = '<li data-rowID="1"><a href="/topic/383298-x/">x</a><time datetime="2026-10-04T16:30:00Z"></time></li>'
+    assert posted_in_topic_on(midnight, "383298", date(2026, 10, 5)) is True, "北京凌晨那条要算今天"
+
+    chrome = '<a href="https://sstm.moe/profile/44604-%E5%92%96%E5%95%A1%E3%80%83/" title="转到您的个人资料">'
+    assert profile_url_from(chrome, "44604", "https://sstm.moe").endswith("/profile/44604-%E5%92%96%E5%95%A1%E3%80%83/")
+    assert profile_url_from(chrome, "99999", "https://sstm.moe") == ""
+    assert member_id_of("a=1; ips4_member_id=44604; b=2") == "44604"
+    assert member_id_of("a=1") == ""
 
     if saved_state is None:
         os.environ.pop("SSTM_STATE", None)
