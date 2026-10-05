@@ -71,9 +71,6 @@ jobs:
           ZAIMANHUA_COOKIE: ${{ secrets.ZAIMANHUA_COOKIE }}
           ZAIMANHUA_COOKIE_2: ${{ secrets.ZAIMANHUA_COOKIE_2 }}
           ZAIMANHUA_COOKIE_3: ${{ secrets.ZAIMANHUA_COOKIE_3 }}
-          DOUYU_COOKIE: ${{ secrets.DOUYU_COOKIE }}
-          DOUYU_COOKIE_2: ${{ secrets.DOUYU_COOKIE_2 }}
-          DOUYU_COOKIE_3: ${{ secrets.DOUYU_COOKIE_3 }}
           AISEARCHES_COOKIE: ${{ secrets.AISEARCHES_COOKIE }}
           AISEARCHES_COOKIE_2: ${{ secrets.AISEARCHES_COOKIE_2 }}
           AISEARCHES_COOKIE_3: ${{ secrets.AISEARCHES_COOKIE_3 }}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """多渠道每日签到的统一入口。WorkBuddy 只是其中一个渠道。
 
-不传站点名时跑全部已配置渠道（腾讯视频已下线），贴吧排在最后。
+不传站点名时跑全部已配置渠道（腾讯视频、斗鱼已下线），贴吧排在最后。
 
 用法:
   python -m checkins.run_all
@@ -27,7 +27,6 @@ SITES = {
     "tsdm": "checkins.tsdm",
     "sstm": "checkins.sstm",
     "zaimanhua": "checkins.zaimanhua",
-    "douyu": "checkins.douyu",
     "aisearches": "checkins.aisearches",
     "heybox": "checkins.heybox",
     "manga": "checkins.manga",
@@ -44,7 +43,6 @@ SITE_ENVS = {
     "tsdm": ["TSDM_COOKIE"],
     "sstm": ["SSTM_COOKIE"],
     "zaimanhua": ["ZAIMANHUA_COOKIE"],
-    "douyu": ["DOUYU_COOKIE"],
     "aisearches": ["AISEARCHES_COOKIE"],
     "heybox": ["HEYBOX_COOKIE"],
     "manga": ["MANGA_COOKIE"],

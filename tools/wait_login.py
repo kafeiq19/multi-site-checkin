@@ -38,11 +38,6 @@ SITES = {
         "domain": "zaimanhua.com",
         "need_substrings": ["token"],
     },
-    "douyu": {
-        "url": "https://www.douyu.com/",
-        "domain": "douyu.com",
-        "need_substrings": ["acf_uid", "acf_auth"],
-    },
     "aisearches": {
         "url": "https://aisearches.xyz/zh/signin?redirect=%2Fzh%2Fcheckin",
         "domain": "aisearches.xyz",

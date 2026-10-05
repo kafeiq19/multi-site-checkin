@@ -257,25 +257,6 @@ Secret:
 token=example_token; lginfo=example_lginfo
 ```
 
-## 斗鱼
-
-Secret：`DOUYU_COOKIE`
-
-```bash
-python tools/wait_login.py douyu
-python tools/set_secret.py DOUYU_COOKIE auths/douyu_cookie.txt
-```
-
-打开 https://www.douyu.com/ 并登录。Cookie 需包含 `acf_uid` 和 `acf_auth`。
-
-示例：
-
-```text
-Name: DOUYU_COOKIE
-Secret:
-acf_uid=10000; acf_auth=example_auth; acf_stk=example_stk; acf_biz=example_biz; acf_ct=example_ct; acf_ltkid=example_ltkid
-```
-
 ## AI风月
 
 Secret：`AISEARCHES_COOKIE`
@@ -401,7 +382,7 @@ htVC_2132_saltkey=account_2_saltkey; htVC_2132_auth=account_2_auth
 
 Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 
-`sites` 留空时跑全部已配置渠道。腾讯视频（`vqq`）已停用，不会签到；贴吧最慢，固定排在最后跑。只跑部分渠道时填写站点名，空格分隔，例如 `tieba smzdm`。
+`sites` 留空时跑全部已配置渠道。腾讯视频（`vqq`）与斗鱼（`douyu`）已停用，不会签到；贴吧最慢，固定排在最后跑。只跑部分渠道时填写站点名，空格分隔，例如 `tieba smzdm`。
 
 | 站点名 | 渠道 | Secret | 凭证示例 | 本地命令示例 |
 |---|---|---|---|---|
@@ -412,14 +393,13 @@ Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 | `tieba` | 百度贴吧 | `TIEBA_COOKIES` | `BDUSS=example_bduss; STOKEN=example_stoken` | `python -m checkins.run_all tieba` |
 | `tsdm` | 天使动漫 | `TSDM_COOKIE` | `Ystv_2132_saltkey=example_saltkey; Ystv_2132_auth=example_auth` | `python -m checkins.run_all tsdm` |
 | `sstm` | 绅士同盟（SS同盟） | `SSTM_COOKIE` | `ips4_login_key=example_login_key; ips4_member_id=123456` | `python -m checkins.run_all sstm` |
-| `douyu` | 斗鱼 | `DOUYU_COOKIE` | `acf_uid=10000; acf_auth=example_auth` | `python -m checkins.run_all douyu` |
 | `aisearches` | AI风月 | `AISEARCHES_COOKIE` | `session=example_session` | `python -m checkins.run_all aisearches` |
 | `heybox` | 小黑盒 | `HEYBOX_COOKIE` | `pkey=example_pkey` | `python -m checkins.run_all heybox` |
 | `manga` | 哔哩哔哩漫画 | `MANGA_COOKIE` | `SESSDATA=example_sessdata` | `python -m checkins.run_all manga` |
 | `smzdm` | 什么值得买 | `SMZDM_COOKIE` | `sess=example_sess` | `python -m checkins.run_all smzdm` |
 | `pica` | 哔咔 | `PICA_AUTH` | `your-email@example.com,your-password` | `python -m checkins.run_all pica` |
 
-一次跑多个渠道时，`sites` 填 `tsdm douyu`，本地执行 `python -m checkins.run_all tsdm douyu`。
+一次跑多个渠道时，`sites` 填 `tsdm smzdm`，本地执行 `python -m checkins.run_all tsdm smzdm`。
 
 本地试跑时，环境变量名与 Secret 名相同。
 
