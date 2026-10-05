@@ -6,6 +6,7 @@ import base64
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 
 
@@ -51,17 +52,64 @@ process.stdout.write(out.toString('base64'));
     return res.stdout.strip()
 
 
+MISSING_ENV_HINT = """\
+缺少环境变量。需要两项：GH_PASS（GitHub 令牌，要有仓库 Secrets 的写权限）和 GH_REPO。
+
+  cmd.exe     set GH_PASS=你的令牌
+              set GH_REPO=owner/repo
+
+  PowerShell  $env:GH_PASS="你的令牌"
+              $env:GH_REPO="owner/repo"
+
+  bash        export GH_PASS=你的令牌
+              export GH_REPO=owner/repo
+
+然后重跑：python tools/set_secret.py <Secret 名> <凭证文件>
+
+不想弄令牌的话可以直接走网页，不需要这个脚本：
+仓库 → Settings → Secrets and variables → Actions → New repository secret，
+Name 填 Secret 名，Secret 把凭证文件内容整个粘进去。
+"""
+
+
+def _http_hint(code: int, repo: str) -> str:
+    if code == 401:
+        return "GH_PASS 无效或已过期，请换一个令牌（或走网页 UI 建 Secret）"
+    if code == 403:
+        return f"令牌没有 {repo} 的 Secrets 写权限；细粒度令牌要勾 Secrets: Read and write"
+    if code == 404:
+        return f"访问不到 {repo}：GH_REPO 写错了，或令牌看不到这个仓库"
+    return f"HTTP {code}"
+
+
 def main() -> int:
     if len(sys.argv) != 3:
         print("usage: set_secret.py NAME VALUE_FILE", file=sys.stderr)
         return 2
     name, value_file = sys.argv[1], sys.argv[2]
-    token = os.environ["GH_PASS"]
+
+    token = (os.environ.get("GH_PASS") or os.environ.get("GITHUB_TOKEN") or "").strip()
     repo = os.environ.get("GH_REPO", "").strip()
-    if not repo or "/" not in repo:
-        print("请设置 GH_REPO，例如 owner/repo", file=sys.stderr)
+    if not token or not repo or "/" not in repo:
+        print(MISSING_ENV_HINT, file=sys.stderr)
         return 2
-    raw = open(value_file, "rb").read()
+
+    try:
+        with open(value_file, "rb") as handle:
+            raw = handle.read()
+    except OSError as exc:
+        print(f"读不到凭证文件 {value_file}：{exc}", file=sys.stderr)
+        return 2
+    if not raw.strip():
+        print(f"凭证文件 {value_file} 是空的", file=sys.stderr)
+        return 2
+
+    def call(req: urllib.request.Request):
+        try:
+            return urllib.request.urlopen(req)
+        except urllib.error.HTTPError as exc:
+            print(f"设置 Secret 失败：{_http_hint(exc.code, repo)}", file=sys.stderr)
+            raise SystemExit(1)
 
     req = urllib.request.Request(
         f"https://api.github.com/repos/{repo}/actions/secrets/public-key",
@@ -71,7 +119,7 @@ def main() -> int:
             "User-Agent": "checkin-setup",
         },
     )
-    with urllib.request.urlopen(req) as resp:
+    with call(req) as resp:
         key = json.loads(resp.read().decode())
 
     enc = seal(raw, key["key"])
@@ -87,7 +135,7 @@ def main() -> int:
             "Content-Type": "application/json",
         },
     )
-    with urllib.request.urlopen(req) as resp:
+    with call(req) as resp:
         print(f"secret {name}: HTTP {resp.status}")
     return 0
 

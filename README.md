@@ -32,7 +32,11 @@ export GH_REPO="用户名/仓库名"
 python tools/set_secret.py <Secret 名> <凭证文件>
 ```
 
-网站 Cookie 可以用脚本抓取。需要本机 Chrome。
+`GH_PASS` / `GH_REPO` 在 cmd.exe 里用 `set GH_PASS=...`，PowerShell 里用 `$env:GH_PASS="..."`（`export` 只有 bash 认）。
+
+不想要令牌就直接走网页，效果一样：仓库 → **Settings → Secrets and variables → Actions → New repository secret**，Name 填 Secret 名，Secret 把凭证文件内容整个粘进去。
+
+网站 Cookie 可以用脚本抓取。需要本机 Chrome / Edge。
 
 ```bash
 pip install playwright
@@ -194,6 +198,9 @@ python tools/set_secret.py SSTM_COOKIE auths/sstm_cookie.txt
 
 打开 https://sstm.moe/ 并登录。使用浏览器里的完整 Cookie（需要 `ips4_login_key`、`ips4_member_id`、
 `ips4_device_key`、`ips4_ss_id` 这几个）。
+
+抓下来的 Cookie 里通常带一个 `__lunasec_verified`（站点 WAF 发的）：它**绑定抓取时的 IP**、有效期只有
+几十分钟，放进 Secret 带到 GitHub 的机器上只会是负担——删掉它实测照样能登录、能读帖，**建议删掉后再存**。
 
 签到原理：每天在「同盟签到区」（`/forum/72`）会有一个当日签到帖，标题形如
 「版主招募区签到！祝大家开心每一天！【2026/10/5】」，回帖即领红包（每份 10~20 节操）。
