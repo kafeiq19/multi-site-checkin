@@ -144,6 +144,9 @@ def _aisearches_logged_in(cookies: list[dict], exclude_ids: set[str] | None = No
 
 def main() -> int:
     site = sys.argv[1] if len(sys.argv) > 1 else "pojie52"
+    if site not in SITES:
+        print(f"未知站点 {site!r}。可用: {' '.join(sorted(SITES))}", file=sys.stderr)
+        return 2
     cfg = SITES[site]
     timeout_s = int(sys.argv[2]) if len(sys.argv) > 2 else 600
     account = int(sys.argv[3]) if len(sys.argv) > 3 else 1
