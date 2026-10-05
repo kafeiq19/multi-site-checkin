@@ -10,6 +10,13 @@ import urllib.error
 import urllib.request
 
 
+SEAL_HELP = """\
+加密依赖缺失，装一个即可（推荐第一个）：
+  python -m pip install pynacl
+  npm install tweetnacl          # 走 Node 兜底时才需要，可配 MIMO_NODE_MODULES 指定路径
+"""
+
+
 def seal(message: bytes, public_key_b64: str) -> str:
     pk = base64.b64decode(public_key_b64)
     try:
@@ -40,15 +47,22 @@ process.stdout.write(out.toString('base64'));
     if node_path:
         env["NODE_PATH"] = node_path
     node = env.get("MIMO_NODE") or "node"
-    res = subprocess.run(
-        [node, path, public_key_b64, base64.b64encode(message).decode()],
-        capture_output=True,
-        text=True,
-        env=env,
-    )
+    try:
+        res = subprocess.run(
+            [node, path, public_key_b64, base64.b64encode(message).decode()],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+    except FileNotFoundError:
+        os.unlink(path)
+        raise SystemExit(SEAL_HELP)
     os.unlink(path)
     if res.returncode != 0:
-        raise RuntimeError(f"node seal failed: {res.stderr}")
+        detail = res.stderr or ""
+        if "tweetnacl" in detail or "Cannot find module" in detail:
+            raise SystemExit(SEAL_HELP)
+        raise RuntimeError(f"node seal failed: {detail}")
     return res.stdout.strip()
 
 
