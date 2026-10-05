@@ -65,6 +65,9 @@ jobs:
           TSDM_COOKIE: ${{ secrets.TSDM_COOKIE }}
           TSDM_COOKIE_2: ${{ secrets.TSDM_COOKIE_2 }}
           TSDM_COOKIE_3: ${{ secrets.TSDM_COOKIE_3 }}
+          SSTM_COOKIE: ${{ secrets.SSTM_COOKIE }}
+          SSTM_COOKIE_2: ${{ secrets.SSTM_COOKIE_2 }}
+          SSTM_COOKIE_3: ${{ secrets.SSTM_COOKIE_3 }}
           ZAIMANHUA_COOKIE: ${{ secrets.ZAIMANHUA_COOKIE }}
           ZAIMANHUA_COOKIE_2: ${{ secrets.ZAIMANHUA_COOKIE_2 }}
           ZAIMANHUA_COOKIE_3: ${{ secrets.ZAIMANHUA_COOKIE_3 }}
@@ -99,6 +102,10 @@ jobs:
           if [ -n "$SITES" ]; then
             python -m checkins.run_all $SITES
           else
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              # 手动触发但没填 sites：不跑 sstm（它会在论坛公开发帖，必须显式点名）
+              export SSTM_SKIP_DEFAULT=1
+            fi
             python -m checkins.run_all
           fi
 

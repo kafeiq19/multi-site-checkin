@@ -25,6 +25,7 @@ SITES = {
     "tieba": "checkins.tieba",
     "pojie52": "checkins.pojie52",
     "tsdm": "checkins.tsdm",
+    "sstm": "checkins.sstm",
     "zaimanhua": "checkins.zaimanhua",
     "douyu": "checkins.douyu",
     "aisearches": "checkins.aisearches",
@@ -41,6 +42,7 @@ SITE_ENVS = {
     "tieba": ["TIEBA_BDUSS", "TIEBA_COOKIES"],
     "pojie52": ["POJIE_COOKIE", "POJIE"],
     "tsdm": ["TSDM_COOKIE"],
+    "sstm": ["SSTM_COOKIE"],
     "zaimanhua": ["ZAIMANHUA_COOKIE"],
     "douyu": ["DOUYU_COOKIE"],
     "aisearches": ["AISEARCHES_COOKIE"],
@@ -49,6 +51,20 @@ SITE_ENVS = {
     "smzdm": ["SMZDM_COOKIE"],
     "pica": ["PICA_AUTH"],
 }
+
+
+# sstm 会以你的账号在论坛公开发帖，所以定时任务才默认跑；手动触发且没填 sites 时不跑。
+DEFAULT_SKIP_ENV = "SSTM_SKIP_DEFAULT"
+FALSEY = ("", "0", "false", "False", "no", "off")
+
+
+def default_targets(configured: dict[str, bool], force: bool) -> tuple[list[str], list[str]]:
+    """返回 (默认要跑的站点, 因默认规则被排除的站点)。"""
+    keys = [k for k in SITES if configured.get(k) or force]
+    if os.environ.get(DEFAULT_SKIP_ENV, "").strip() in FALSEY:
+        return keys, []
+    skipped = [k for k in keys if k == "sstm"]
+    return [k for k in keys if k != "sstm"], skipped
 
 
 def run_workbuddy() -> list[dict]:
@@ -125,7 +141,10 @@ def main() -> int:
     total_fail = 0
     code = 0
     try:
-        targets = _order_tieba_last(args.sites or [k for k in SITES if configured[k] or args.force])
+        default_keys, skipped_keys = default_targets(configured, args.force)
+        targets = _order_tieba_last(args.sites or default_keys)
+        for key in skipped_keys:
+            _log(lines, f"[skip] {key} 未在 sites 里点名，本次不跑（它会以你的账号公开发帖）")
         if not targets:
             _log(lines, "没有已配置的站点。请设置相关 Secret，或用 --force。")
             _log(lines, "站点与 Secret 对照:")

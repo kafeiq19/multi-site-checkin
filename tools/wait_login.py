@@ -6,6 +6,7 @@ Writes auths/<site>_cookie.txt (Cookie header only). Prints names, never values.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 import urllib.request
@@ -26,6 +27,11 @@ SITES = {
         "url": "https://www.tsdm39.com/plugin.php?id=dsu_paulsign:sign",
         "domain": "tsdm39.com",
         "need_substrings": ["saltkey", "auth"],
+    },
+    "sstm": {
+        "url": "https://sstm.moe/",
+        "domain": "sstm.moe",
+        "need_substrings": ["ips4_login_key", "ips4_member_id"],
     },
     "zaimanhua": {
         "url": "https://www.zaimanhua.com/",
@@ -63,6 +69,38 @@ SITES = {
 
 PROFILE = Path.home() / ".workbuddy-github-checkin" / "browser-profile"
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _launch_browser(p, profile: Path, headless: bool = False):
+    """按 chrome → msedge → playwright 自带 chromium 的顺序启动，返回 context。
+
+    本机 Chrome 装在非标准路径时 playwright 的 channel="chrome" 找不到它，
+    所以这里逐个回退；可用 WAIT_LOGIN_CHANNEL 强制指定（chrome / msedge / chromium）。
+    """
+    forced = os.environ.get("WAIT_LOGIN_CHANNEL", "").strip()
+    channels: list[str | None] = [forced] if forced else ["chrome", "msedge", None]
+    problems: list[str] = []
+    for channel in channels:
+        label = channel or "chromium(playwright 自带)"
+        kwargs = {
+            "headless": headless,
+            "viewport": {"width": 1280, "height": 860},
+            "args": ["--disable-blink-features=AutomationControlled"],
+        }
+        if channel:
+            kwargs["channel"] = channel
+        try:
+            ctx = p.chromium.launch_persistent_context(str(profile), **kwargs)
+            print(f"BROWSER {label}", flush=True)
+            return ctx
+        except Exception as exc:  # noqa: BLE001 - 换下一个浏览器继续试
+            first = (str(exc).splitlines() or [""])[0][:140]
+            problems.append(f"{label}: {first}")
+            print(f"[浏览器] {label} 不可用：{first}", flush=True)
+    raise SystemExit(
+        "没有可用的浏览器：\n  " + "\n  ".join(problems)
+        + "\n可执行 python -m playwright install chromium，或用 WAIT_LOGIN_CHANNEL=msedge 指定浏览器"
+    )
 
 
 def _cookie_header(cookies: list[dict], domains: list[str]) -> str:
@@ -128,16 +166,16 @@ def main() -> int:
                 exclude_ids.add(uid)
                 print(f"请登录另一个账号（不要再用 {payload.get('name') or uid}）", flush=True)
 
-    from playwright.sync_api import sync_playwright
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("缺少 playwright 依赖，先执行：")
+        print("  python -m pip install playwright")
+        print("本机没有 Chrome/Edge 时再执行：python -m playwright install chromium")
+        return 2
 
     with sync_playwright() as p:
-        ctx = p.chromium.launch_persistent_context(
-            str(profile),
-            channel="chrome",
-            headless=False,
-            viewport={"width": 1280, "height": 860},
-            args=["--disable-blink-features=AutomationControlled"],
-        )
+        ctx = _launch_browser(p, profile)
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         page.goto(cfg["url"], wait_until="domcontentloaded", timeout=60000)
         print(f"OPENED {cfg['url']}", flush=True)

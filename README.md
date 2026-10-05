@@ -20,7 +20,7 @@
 2. 打开仓库的 **Actions**。如果页面提示工作流未启用，点击 **I understand my workflows, go ahead and enable them**。
 3. 左侧会出现 **多渠道每日签到**。先不要运行，回到仓库 **Settings → Secrets and variables → Actions**。
 4. 点击 **New repository secret**。Name 填写下面某个渠道的 Secret 名，Secret 粘贴凭证原文。不加引号，也不加 `Cookie:` 前缀。需要几个渠道就建几个。每个渠道的取法和示例在后文。
-5. 回到 **Actions → 多渠道每日签到 → Run workflow**。Branch 选 `main`。`sites` 留空表示跑全部已配置渠道（贴吧最后跑）；只跑一部分时按空格填写站点名，例如 `tieba smzdm`。点击绿色的 **Run workflow**。
+5. 回到 **Actions → 多渠道每日签到 → Run workflow**。Branch 选 `main`。`sites` 留空表示跑全部已配置渠道（贴吧最后跑）；只跑一部分时按空格填写站点名，例如 `tieba smzdm`。注意 `sstm` 是例外：`sites` 留空时不会跑它，必须显式写 `sstm`。点击绿色的 **Run workflow**。
 6. 在运行列表里点开这一次，再点开 **执行签到**。看到 `[OK]` 即该渠道已签到或今天已经签过。`[skip]` 表示对应 Secret 还没配。
 7. 手动跑通之后，每天北京时间 09:08 会自动运行，不需要再点。GitHub 高峰期可能把定时任务推迟或丢弃，一般会在几小时内补跑；若当天始终没跑，到 Actions 里手动 Run 一次即可。仓库连续 60 天没有任何活动时，GitHub 会停用 schedule，到 Actions 里点 **Enable workflow** 恢复（本仓库另有 `keepalive` 工作流定期提交心跳，降低被停用概率）。
 
@@ -181,6 +181,51 @@ python tools/set_secret.py TSDM_COOKIE auths/tsdm_cookie.txt
 Name: TSDM_COOKIE
 Secret:
 Ystv_2132_saltkey=example_saltkey; Ystv_2132_auth=example_auth; cf_clearance=example_clearance
+```
+
+## 绅士同盟（SS同盟）
+
+Secret：`SSTM_COOKIE`
+
+```bash
+python tools/wait_login.py sstm
+python tools/set_secret.py SSTM_COOKIE auths/sstm_cookie.txt
+```
+
+打开 https://sstm.moe/ 并登录。使用浏览器里的完整 Cookie（需要 `ips4_login_key`、`ips4_member_id`、
+`ips4_device_key`、`ips4_ss_id` 这几个）。
+
+签到原理：每天在「同盟签到区」（`/forum/72`）会有一个当日签到帖，标题形如
+「版主招募区签到！祝大家开心每一天！【2026/10/5】」，回帖即领红包（每份 10~20 节操）。
+标题里的日期是版主每天改出来的，所以脚本按**标题里的日期**找帖，找不到当天会回退昨天。
+需要「新手上路」及以上用户组。
+
+触发规则：
+
+- **定时任务**：每天正常跑，但**每个账号每天最多签到一次**。当天已成功的记录写在
+  `auths/sstm_state.json`（`auths/` 已被 Actions 缓存，会跨运行保留），所以同一天里
+  定时和手动都跑了，也只会发一帖。
+- **手动触发**：`sites` 入参为空时**不跑 sstm**（它会以你的账号在论坛公开发帖，必须显式点名）；
+  只有入参里写了 `sstm`（例如 `sstm`，或 `sstm tsdm`）才会跑。
+- 想在同一天强行再跑一次（比如上次结果未确认、你确认确实没发出去）：在执行签到那一步的
+  `env` 里临时加一行 `SSTM_FORCE: 1`。
+
+回复文案可用 `SSTM_MESSAGE` 覆盖，`{date}` 会替换成当天日期，默认 `签到喵~【{date}】`。
+**别把文案改成固定一句**：论坛规则是「与上一次签到帖的回复完全重复拿不到红包」。
+
+注意：
+
+- 回帖是 POST，不幂等。脚本只发一次、不重试；**同一天不要重复手动跑 sstm**，否则会多回一帖。
+- 结果里会带上红包剩余份数的变化（`红包剩余 1417→1416`）。若前后不变，说明这次可能没被计入，
+  消息里会提示，建议手动看一眼。
+- 该渠道会以你的账号公开发帖；自动化发帖在论坛属违规操作，自担风险。
+
+示例：
+
+```text
+Name: SSTM_COOKIE
+Secret:
+ips4_login_key=example_login_key; ips4_member_id=123456; ips4_device_key=example_device_key; ips4_ss_id=example_ss_id
 ```
 
 ## 再漫画
@@ -356,6 +401,7 @@ Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 | `skland` | 森空岛 | `SKLAND_TOKEN` | `your-skland-token` | `python -m checkins.run_all skland` |
 | `tieba` | 百度贴吧 | `TIEBA_COOKIES` | `BDUSS=example_bduss; STOKEN=example_stoken` | `python -m checkins.run_all tieba` |
 | `tsdm` | 天使动漫 | `TSDM_COOKIE` | `Ystv_2132_saltkey=example_saltkey; Ystv_2132_auth=example_auth` | `python -m checkins.run_all tsdm` |
+| `sstm` | 绅士同盟（SS同盟） | `SSTM_COOKIE` | `ips4_login_key=example_login_key; ips4_member_id=123456` | `python -m checkins.run_all sstm` |
 | `douyu` | 斗鱼 | `DOUYU_COOKIE` | `acf_uid=10000; acf_auth=example_auth` | `python -m checkins.run_all douyu` |
 | `aisearches` | AI风月 | `AISEARCHES_COOKIE` | `session=example_session` | `python -m checkins.run_all aisearches` |
 | `heybox` | 小黑盒 | `HEYBOX_COOKIE` | `pkey=example_pkey` | `python -m checkins.run_all heybox` |
