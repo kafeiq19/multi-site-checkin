@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -56,6 +57,41 @@ def get_text(url: str, **kw) -> tuple[int, str]:
     status, raw, _ = request(url, method="GET", **kw)
     enc = kw.get("decode", "utf-8")
     return status, raw.decode(enc, errors="replace")
+
+
+# 站点侧的瞬时拦截（WAF 限速、Cloudflare 抖动、5xx）重试一次往往就过去了。
+RETRY_STATUS = (403, 408, 425, 429, 500, 502, 503, 504)
+
+
+def get_text_retry(
+    url: str,
+    *,
+    attempts: int = 3,
+    waits: tuple[float, ...] = (2, 6),
+    retry_status: tuple[int, ...] = RETRY_STATUS,
+    label: str = "",
+    **kw,
+) -> tuple[int, str]:
+    """GET 专用：对瞬时失败做有限次退避重试，日志里留一行。
+
+    只给幂等的读取用。签到、回帖这类有副作用的 POST 不能走这里：
+    站点可能已经处理成功，重试会变成重复提交。
+    """
+    status, text, reason = 0, "", ""
+    for attempt in range(1, max(1, attempts) + 1):
+        try:
+            status, text = get_text(url, **kw)
+            reason = f"HTTP {status}"
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            status, text, reason = 0, "", type(exc).__name__
+        if status == 200 or (status and status not in retry_status):
+            return status, text
+        if attempt >= attempts:
+            break
+        wait = waits[min(attempt - 1, len(waits) - 1)]
+        print(f"  [retry] {label or url}: {reason}，{wait:g}s 后重试", flush=True)
+        time.sleep(wait)
+    return status, text
 
 
 def post_form(url: str, form: dict[str, str], **kw) -> tuple[int, str]:

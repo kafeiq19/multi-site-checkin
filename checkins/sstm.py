@@ -39,7 +39,7 @@ import os
 import re
 from datetime import date, datetime, timedelta, timezone
 
-from .http_util import get_text, post_form
+from .http_util import get_text_retry, post_form
 
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -91,6 +91,23 @@ def parse_fields(html: str) -> list[dict[str, str]]:
 
 def strip_tags(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html or "")).strip()
+
+
+BLOCK_MARKERS = (
+    ("lunasec", "站点 WAF（luna）"),
+    ("cloudflare", "Cloudflare 挑战"),
+    ("waf_zw_verify", "WZWS WAF"),
+)
+
+
+def block_hint(html: str) -> str:
+    """非 200 时补一句现场线索，下次出事能分清是拦截还是改版。"""
+    low = (html or "").lower()
+    for marker, label in BLOCK_MARKERS:
+        if marker in low:
+            return f"（{label} 拦截页）"
+    brief = strip_tags(html)[:80]
+    return f"（响应片段：{brief}）" if brief else "（空响应）"
 
 
 def reply_area(html: str) -> str:
@@ -365,8 +382,12 @@ def already_signed_today(cookie: str, headers: dict, base: str, topic_html: str,
     profile = profile_url_from(topic_html, member_id_of(cookie), base)
     if not profile:
         return None
-    status, page = get_text(
-        profile.rstrip("/") + "/content/?type=forums_topic_post", headers=headers, timeout=timeout
+    status, page = get_text_retry(
+        profile.rstrip("/") + "/content/?type=forums_topic_post",
+        headers=headers,
+        timeout=timeout,
+        attempts=2,
+        label="SSTM 资料页",
     )
     if status != 200:
         return None
@@ -405,9 +426,9 @@ def _run_one(cookie: str) -> list[dict]:
         return [early]
 
     # 1) 签到区列表
-    status, listing = get_text(f"{base}{FORUM_PATH}", headers=headers)
+    status, listing = get_text_retry(f"{base}{FORUM_PATH}", headers=headers, label="SSTM 签到区")
     if status != 200:
-        return [{"ok": False, "msg": f"SSTM: 签到区 HTTP {status}"}]
+        return [{"ok": False, "msg": f"SSTM: 签到区 HTTP {status}{block_hint(listing)}"}]
     if "cloudflare" in listing.lower() and "elUserLink" not in listing:
         return [{"ok": False, "msg": "SSTM: 被 Cloudflare 拦了，Cookie 需要带 cf_clearance 或换网络"}]
 
@@ -421,9 +442,9 @@ def _run_one(cookie: str) -> list[dict]:
     day_note = f"{hit_day}" if hit_day else "标题未命中，按「签到」类主题取用"
 
     # 2) 主题页
-    status, topic = get_text(topic_url, headers=headers)
+    status, topic = get_text_retry(topic_url, headers=headers, label="SSTM 签到帖")
     if status != 200:
-        return [{"ok": False, "msg": f"SSTM: 签到帖 HTTP {status}（{day_note}）"}]
+        return [{"ok": False, "msg": f"SSTM: 签到帖 HTTP {status}（{day_note}）{block_hint(topic)}"}]
 
     who = login_name(topic) or login_name(listing)
     keys = account_keys(cookie, who)
@@ -490,7 +511,9 @@ def _run_one(cookie: str) -> list[dict]:
     key = re.sub(r"\s+", "", message)
     confirmed = key in re.sub(r"\s+", "", strip_tags(after))
     if not confirmed:
-        status2, last_html = get_text(last_page_url(after or topic, topic_url), headers=headers)
+        status2, last_html = get_text_retry(
+            last_page_url(after or topic, topic_url), headers=headers, attempts=2, label="SSTM 末页确认"
+        )
         if status2 == 200:
             confirmed = key in re.sub(r"\s+", "", strip_tags(last_html))
 

@@ -173,28 +173,39 @@ def _sign_one(kw: str, fid: str, tbs: str, bduss: str, cookie: str) -> dict:
     }
     params = _sign_params(params)
     body = urllib.parse.urlencode(params).encode()
-    try:
-        _status, data = post_raw(
-            "http://c.tieba.baidu.com/c/c/forum/sign",
-            body,
-            {
-                "Content-Type": "application/x-www-form-urlencoded",
-                "User-Agent": UA_APP,
-                "Cookie": cookie,
-            },
-            timeout=10,
-        )
-    except (urllib.error.URLError, TimeoutError, OSError):
-        return {"ok": False, "msg": f"{kw}: 请求超时"}
-    if not isinstance(data, dict):
-        return {"ok": False, "msg": f"{kw}: bad response"}
-    code = str(data.get("error_code", ""))
-    err = data.get("error_msg") or data.get("error") or ""
-    if code in ("0", "160002") or "已经签过" in str(err) or "已签到" in str(err):
-        return {"ok": True, "msg": f"{kw}: 已签/成功"}
-    if code == "340006":
-        return {"ok": True, "msg": f"{kw}: 吧已失效，跳过"}
-    return {"ok": False, "msg": f"{kw}: {code} {err}"}
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": UA_APP,
+        "Cookie": cookie,
+    }
+    # 单吧签到幂等（重复签会返回 160002/已签到），所以超时和「签得太快」都值得再试一次。
+    for attempt in (1, 2):
+        try:
+            _status, data = post_raw(
+                "http://c.tieba.baidu.com/c/c/forum/sign", body, headers, timeout=10
+            )
+        except (urllib.error.URLError, TimeoutError, OSError):
+            if attempt == 1:
+                time.sleep(2)
+                continue
+            return {"ok": False, "msg": f"{kw}: 请求超时"}
+        if not isinstance(data, dict):
+            if attempt == 1:
+                time.sleep(2)
+                continue
+            return {"ok": False, "msg": f"{kw}: bad response"}
+        code = str(data.get("error_code", ""))
+        err = data.get("error_msg") or data.get("error") or ""
+        if code in ("0", "160002") or "已经签过" in str(err) or "已签到" in str(err):
+            return {"ok": True, "msg": f"{kw}: 已签/成功"}
+        if code == "340006":
+            return {"ok": True, "msg": f"{kw}: 吧已失效，跳过"}
+        # 340011「你签得太快了」是频控，歇几秒再来一次通常就过了
+        if code == "340011" and attempt == 1:
+            time.sleep(3)
+            continue
+        return {"ok": False, "msg": f"{kw}: {code} {err}"}
+    return {"ok": False, "msg": f"{kw}: 未拿到结果"}
 
 
 def _run_account(bduss: str, cookie: str) -> list[dict]:
