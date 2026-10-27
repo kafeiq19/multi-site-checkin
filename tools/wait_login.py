@@ -45,6 +45,12 @@ SITES = {
         "need_substrings": [],
         "verify": "aisearches",
     },
+    "kukuai": {
+        "url": "https://kuku.baidu.com/",
+        "domain": "baidu.com",
+        "need_substrings": ["BDUSS"],
+        "verify": "kukuai",
+    },
     "heybox": {
         "url": "https://www.xiaoheihe.cn/",
         "domain": "xiaoheihe.cn",
@@ -112,6 +118,12 @@ def _cookie_header(cookies: list[dict], domains: list[str]) -> str:
     return "; ".join(parts)
 
 
+KUKUAI_CONF = "https://kuku.baidu.com/act/v2/api/conf?conf_key=kukuSignConf"
+KUKUAI_HOMEPAGE = "https://kuku.baidu.com/act/v2/kukuai30/homepage"
+KUKUAI_REFERER = "https://kuku.baidu.com/operation/activitys/kukuPcSignAct/main"
+KUKUAI_FALLBACK_TID = "291651792210"
+
+
 def _aisearches_profile(header: str) -> dict:
     req = urllib.request.Request(
         "https://aisearches.xyz/go/api/account/profile",
@@ -145,6 +157,39 @@ def _aisearches_logged_in(cookies: list[dict], exclude_ids: set[str] | None = No
     if exclude_ids and uid in exclude_ids:
         return False
     return True
+
+
+def _kukuai_get(url: str, header: str) -> dict:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Cookie": header,
+            "User-Agent": "Mozilla/5.0",
+            "Accept": "application/json, text/plain, */*",
+            "Referer": KUKUAI_REFERER,
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _kukuai_logged_in(header: str) -> bool:
+    """homepage 返回 errno 0 才算真登录。活动换期后 tid 会变，先读 conf。"""
+    if "BDUSS" not in header:
+        return False
+    tid = KUKUAI_FALLBACK_TID
+    conf = _kukuai_get(KUKUAI_CONF, header)
+    try:
+        found = str(conf["data"][0]["conf_value"]["activityTid"]).strip()  # type: ignore[index]
+        if found.isdigit():
+            tid = found
+    except (KeyError, IndexError, TypeError, AttributeError):
+        pass
+    return _kukuai_get(f"{KUKUAI_HOMEPAGE}?tid={tid}", header).get("errno") == 0
 
 
 def main() -> int:
@@ -186,13 +231,21 @@ def main() -> int:
         deadline = time.time() + timeout_s
         saved = False
         while time.time() < deadline:
-            cookies = ctx.cookies()
+            try:
+                cookies = ctx.cookies()
+            except Exception as exc:  # 窗口被手动关掉时别抛栈
+                print(f"BROWSER_CLOSED {type(exc).__name__}", flush=True)
+                break
             domains = list(cfg.get("domains") or [cfg["domain"]])
             host_cookies = [
                 c for c in cookies if any(d in (c.get("domain") or "") for d in domains)
             ]
             if cfg.get("verify") == "aisearches":
                 ready = _aisearches_logged_in(cookies, exclude_ids)
+            elif cfg.get("verify") == "kukuai":
+                ready = _kukuai_logged_in(
+                    "; ".join(f"{c['name']}={c['value']}" for c in host_cookies)
+                )
             else:
                 names = [c["name"] for c in host_cookies]
                 ready = all(

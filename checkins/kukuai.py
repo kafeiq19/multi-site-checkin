@@ -4,25 +4,27 @@
   KUKUAI_COOKIE   浏览器登录 https://kuku.baidu.com/ 后的整段 Cookie
                   多账号：一行一个，或 KUKUAI_COOKIE_2、_3…
 
-接口（登录后）:
-  GET  /act/v2/api/conf?conf_key=kukuSignConf   读活动 tid（免登录，用来自动跟随活动换期）
-  GET  /act/v2/kukuai30/homepage?tid=<tid>      当日签到状态、连签天数、积分
-  POST /act/v2/kukuai30/signin                  签到（活动口径每次 signPoint 积分，现为 10）
-  POST /act/v2/kukuai30/claimreward             补领奖励（有可领奖励时才调）
+接口（登录后，实测）:
+  GET  /act/v2/api/conf?conf_key=kukuSignConf   读活动 tid（免登录，换期自动跟随）
+  GET  /act/v2/kukuai30/homepage?tid=<tid>      签到状态：signed_today / continuous_days / claimed_days
+  POST /act/v2/kukuai30/signin                  form 提交 tid=<tid>；JSON body 会被判参数错误
 
 说明:
-  签到页本身是 AMIS 配置驱动，前端还会带上一串风控参数（htj 指纹 + jsToken，
-  对应错误码 8001/8002）。这些参数由浏览器前端 SDK 生成，脚本只提交能自行构造的
-  部分；站点若强制校验，会在结果里以 [FAIL] + 错误码形式提示，不会静默算成功。
-  KUKUAI_DUMP=1 时把原始响应打到日志，便于对字段。
+  - 签到参数必须是 application/x-www-form-urlencoded 或 query，不能用 JSON body
+    （JSON 一律 errno 2 参数错误）。
+  - 当天已签时站点返回 errno 10152「already signed」，按成功处理，所以重复跑是安全的。
+  - 活动页的「领奖」接口（/act/v2/kukuai30/claimreward）除了 tid 还要站点前端生成的
+    额外参数，脚本侧没有可靠复现方式，因此这里不调它；有未领奖励时结果里给一句提示。
+  - KUKUAI_DUMP=1 时把 homepage / signin 的原始响应打到日志。
 """
 from __future__ import annotations
 
 import json
 import os
 import urllib.parse
+from datetime import datetime, timedelta, timezone
 
-from .http_util import get_text, post_json
+from .http_util import get_text, request
 
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -31,23 +33,22 @@ UA = (
 BASE = "https://kuku.baidu.com"
 ACT_PAGE = f"{BASE}/operation/activitys/kukuPcSignAct/main"
 CONF_URL = f"{BASE}/act/v2/api/conf?conf_key=kukuSignConf"
-JS_TOKEN_URL = f"{BASE}/operation/activitys/api/getJsToken"
 
-# 活动页当前用的 tid；conf 读不到时的兜底值。
+# conf 里当前活动 tid；读不到 conf 时用这个兜底。
 DEFAULT_TID = "291651792210"
-APP = "genflow"
 
-# 站点错误码
 ERRNO_OK = 0
-ERRNO_NOT_LOGIN = (-6, -1, 1)
-ERRNO_CHEAT = {8001: "风控参数缺失（HTJ）", 8002: "风控参数缺失（jsToken）",
-               8011: "请求过于频繁", 8024: "请求过于频繁"}
+ERRNO_ALREADY_SIGNED = 10152
+ERRNO_NOT_LOGIN = -6
+ERRNO_BAD_PARAM = 2
+
+BJT = timezone(timedelta(hours=8))  # 签到日期按北京时间算
 
 
 def _dump(label: str, data: object) -> None:
     if os.environ.get("KUKUAI_DUMP", "").strip() in ("1", "true", "yes"):
         text = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False)
-        print(f"  [dump] {label}: {text[:800]}", flush=True)
+        print(f"  [dump] {label}: {text[:1200]}", flush=True)
 
 
 def _headers(cookie: str) -> dict[str, str]:
@@ -70,17 +71,17 @@ def _loads(text: str) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def _get_json(url: str, cookie: str, params: dict | None = None, timeout: int = 20) -> tuple[int, dict]:
+def _get_json(url: str, cookie: str, params: dict | None = None) -> tuple[int, dict]:
     if params:
         url = f"{url}{'&' if '?' in url else '?'}{urllib.parse.urlencode(params)}"
-    status, text = get_text(url, headers=_headers(cookie), timeout=timeout)
+    status, text = get_text(url, headers=_headers(cookie), timeout=20)
     return status, _loads(text)
 
 
 def activity_tid(cookie: str) -> str:
-    """从 conf 读当前活动 tid，读不到就用兜底值。"""
-    status, data = _get_json(CONF_URL, cookie)
-    _dump("conf", data)
+    """活动 tid 会随换期变化，先从 conf 读，读不到再用兜底值。"""
+    _status, data = _get_json(CONF_URL, cookie)
+    _dump("conf.activityTid", data.get("data"))
     try:
         conf = data["data"][0]["conf_value"]
         tid = str(conf.get("activityTid") or "").strip()
@@ -89,59 +90,6 @@ def activity_tid(cookie: str) -> str:
     except (KeyError, IndexError, TypeError, AttributeError):
         pass
     return DEFAULT_TID
-
-
-def _js_token(cookie: str) -> str:
-    """签到页会带上 jsToken；拿不到就留空，由站点自行判断。"""
-    status, data = _get_json(JS_TOKEN_URL, cookie)
-    _dump("getJsToken", data)
-    inner = data.get("data")
-    token = inner.get("jsToken") if isinstance(inner, dict) else None
-    if isinstance(token, str) and token and "function" not in token[:60]:
-        return token
-    return ""
-
-
-def _signed_today(home: dict) -> bool | None:
-    """从 homepage 里尽力判断今天签没签；判断不出来返回 None。"""
-    payload = home.get("data")
-    if not isinstance(payload, dict):
-        return None
-    for key in ("is_sign", "is_signed", "signed", "today_signed", "sign_status",
-                "is_sign_today", "has_signed", "signInStatus"):
-        value = payload.get(key)
-        if isinstance(value, bool):
-            return value
-        if isinstance(value, int) and value in (0, 1):
-            return bool(value)
-        if isinstance(value, str) and value.isdigit():
-            return value == "1"
-    return None
-
-
-def _streak(home: dict) -> int | None:
-    payload = home.get("data")
-    if not isinstance(payload, dict):
-        return None
-    for key in ("continuous_days", "sign_days", "continuous_day", "sign_count",
-                "total_sign_days", "days"):
-        value = payload.get(key)
-        if isinstance(value, int):
-            return value
-        if isinstance(value, str) and value.isdigit():
-            return int(value)
-    return None
-
-
-def _nickname(home: dict) -> str:
-    payload = home.get("data")
-    if not isinstance(payload, dict):
-        return ""
-    for key in ("uname", "user_name", "username", "name", "nickname"):
-        value = payload.get(key)
-        if isinstance(value, str) and value:
-            return value
-    return ""
 
 
 def _errno(data: dict) -> int | None:
@@ -161,29 +109,47 @@ def _msg(data: dict) -> str:
     return ""
 
 
-def _sign(cookie: str, tid: str, token: str) -> tuple[int, dict]:
-    body = {
-        "tid": tid,
-        "app": APP,
-        "clienttype": 0,
-        "js_env": "h5",
-    }
-    if token:
-        body["jsToken"] = token
-    status, data = post_json(
-        f"{BASE}/act/v2/kukuai30/signin", body, headers=_headers(cookie), timeout=20
-    )
-    return status, data if isinstance(data, dict) else {}
+def _payload(data: dict) -> dict:
+    inner = data.get("data")
+    return inner if isinstance(inner, dict) else {}
 
 
-def _claim(cookie: str, tid: str) -> tuple[int, dict]:
-    status, data = post_json(
-        f"{BASE}/act/v2/kukuai30/claimreward",
-        {"tid": tid, "app": APP, "clienttype": 0, "js_env": "h5"},
-        headers=_headers(cookie),
-        timeout=20,
+def _sign(cookie: str, tid: str) -> tuple[int, dict]:
+    """签到。必须是 form 编码，JSON body 会被判参数错误。"""
+    body = urllib.parse.urlencode({"tid": tid}).encode()
+    headers = _headers(cookie)
+    headers["Content-Type"] = "application/x-www-form-urlencoded"
+    status, raw, _ = request(
+        f"{BASE}/act/v2/kukuai30/signin", method="POST", data=body, headers=headers, timeout=20
     )
-    return status, data if isinstance(data, dict) else {}
+    return status, _loads(raw.decode("utf-8", errors="replace"))
+
+
+def _state_suffix(home: dict) -> str:
+    """「连签 N 天，累计 M 天」这类补充说明。"""
+    payload = _payload(home)
+    bits: list[str] = []
+    streak = payload.get("continuous_days")
+    if isinstance(streak, int) and streak > 0:
+        bits.append(f"连签 {streak} 天")
+    total = payload.get("total_days")
+    if isinstance(total, int) and total > 0:
+        bits.append(f"累计 {total} 天")
+    return ("，" + "，".join(bits)) if bits else ""
+
+
+def _pending_rewards(home: dict, today: str) -> str:
+    """今天已签但奖励还没领时给一句提示（领奖接口复现不了，只能去页面点）。"""
+    payload = _payload(home)
+    claimed = payload.get("claimed_days")
+    awards = payload.get("daily_awards")
+    if not isinstance(claimed, list) or not isinstance(awards, list) or not awards:
+        return ""
+    if today in claimed:
+        return ""
+    names = [str(item.get("name")) for item in awards if isinstance(item, dict) and item.get("name")]
+    detail = f"（{'、'.join(names[:3])}）" if names else ""
+    return f"，今日奖励待领取{detail}，需在活动页手动领"
 
 
 def _run_one(cookie: str) -> list[dict]:
@@ -194,50 +160,36 @@ def _run_one(cookie: str) -> list[dict]:
     code = _errno(home)
     if status != 200 or not home:
         return [{"ok": False, "msg": f"库库AI: 读签到状态失败 HTTP {status}"}]
-    if code == ERRNO_NOT_LOGIN or (code is not None and code < 0):
+    if code == ERRNO_NOT_LOGIN:
         return [{"ok": False, "msg": "库库AI: Cookie 未登录或已过期，请重新抓取 KUKUAI_COOKIE"}]
     if code != ERRNO_OK:
-        detail = _msg(home) or f"errno {code}"
-        return [{"ok": False, "msg": f"库库AI: 读签到状态失败 {detail}"}]
+        return [{"ok": False, "msg": f"库库AI: 读签到状态失败 {_msg(home) or f'errno {code}'}"}]
 
-    name = _nickname(home) or "库库AI"
-    streak = _streak(home)
-    streak_s = f"，连签 {streak} 天" if streak is not None else ""
+    payload = _payload(home)
+    suffix = _state_suffix(home)
+    today = datetime.now(BJT).strftime("%Y-%m-%d")
+    if payload.get("signed_today") is True:
+        return [{"ok": True, "msg": f"库库AI: 今日已签到{suffix}{_pending_rewards(home, today)}"}]
 
-    if _signed_today(home) is True:
-        return [{"ok": True, "msg": f"库库AI: {name} 今日已签到{streak_s}"}]
-
-    token = _js_token(cookie)
-    status, signed = _sign(cookie, tid, token)
+    status, signed = _sign(cookie, tid)
     _dump("signin", signed)
     code = _errno(signed)
     detail = _msg(signed)
 
-    if code == ERRNO_OK:
-        results = [{"ok": True, "msg": f"库库AI: {name} 签到成功{streak_s}"}]
-        claimed_status, claimed = _claim(cookie, tid)
-        _dump("claimreward", claimed)
-        claim_code = _errno(claimed)
-        if claim_code == ERRNO_OK:
-            results.append({"ok": True, "msg": f"库库AI: {name} 奖励已领取"})
-        else:
-            reason = _msg(claimed) or f"errno {claim_code}"
-            results.append({"ok": True, "msg": f"库库AI: {name} 无可领奖励（{reason}）"})
-        return results
-
-    if code in ERRNO_CHEAT:
+    if code in (ERRNO_OK, ERRNO_ALREADY_SIGNED):
+        note = "，今日已签到" if code == ERRNO_ALREADY_SIGNED else ""
+        return [{"ok": True, "msg": f"库库AI: 签到成功{note}{suffix}"}]
+    if code == ERRNO_NOT_LOGIN:
+        return [{"ok": False, "msg": f"库库AI: Cookie 失效（{detail or '未登录'}）"}]
+    if code == ERRNO_BAD_PARAM:
         return [{
             "ok": False,
-            "msg": (f"库库AI: {name} 被站点风控拦截（{ERRNO_CHEAT[code]}）。"
-                    "该活动校验浏览器指纹，脚本签到不可用，请手动签到"),
+            "msg": "库库AI: 签到参数被拒（errno 2 参数错误）。活动换期后 tid 可能变了，"
+                   "可用 KUKUAI_DUMP=1 看 conf 里的 activityTid",
         }]
-    if code == ERRNO_NOT_LOGIN or (code is not None and code < 0):
-        return [{"ok": False, "msg": f"库库AI: {name} Cookie 失效（{detail or f'errno {code}'}）"}]
-    if any(word in detail for word in ("已签", "已经签到", "重复")):
-        return [{"ok": True, "msg": f"库库AI: {name} 今日已签到{streak_s}"}]
     if status != 200:
-        return [{"ok": False, "msg": f"库库AI: {name} 签到失败 HTTP {status} {detail}".strip()}]
-    return [{"ok": False, "msg": f"库库AI: {name} 签到失败 {detail or f'errno {code}'}"}]
+        return [{"ok": False, "msg": f"库库AI: 签到失败 HTTP {status} {detail}".strip()}]
+    return [{"ok": False, "msg": f"库库AI: 签到失败 {detail or f'errno {code}'}"}]
 
 
 def run() -> list[dict]:
@@ -250,13 +202,13 @@ def run() -> list[dict]:
     for index, cookie in enumerate(cookies, 1):
         try:
             results.extend(tag(_run_one(cookie), index, len(cookies)))
-        except Exception as exc:  # 单个账号异常不拖垮其它账号
+        except Exception as exc:  # 单个账号异常不影响其它账号
             results.extend(tag([{"ok": False, "msg": f"库库AI: 异常 {exc}"}], index, len(cookies)))
     return results
 
 
 def _probe() -> int:
-    """本地排查用：打印 conf / homepage 的原始响应。"""
+    """本地排查：打印 conf / homepage / signin 的原始响应（signin 只读状态，不提交签到）。"""
     from .accounts import credential_values
 
     cookies = credential_values(["KUKUAI_COOKIE"])
@@ -268,7 +220,7 @@ def _probe() -> int:
     tid = activity_tid(cookie)
     print(f"tid={tid}")
     status, home = _get_json(f"{BASE}/act/v2/kukuai30/homepage", cookie, {"tid": tid})
-    print(f"homepage HTTP {status}: {json.dumps(home, ensure_ascii=False)[:1200]}")
+    print(f"homepage HTTP {status}: {json.dumps(home, ensure_ascii=False)[:1500]}")
     return 0
 
 

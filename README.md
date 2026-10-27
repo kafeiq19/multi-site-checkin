@@ -310,18 +310,23 @@ python tools/set_secret.py KUKUAI_COOKIE auths/kukuai_cookie.txt
 ```
 
 打开 https://kuku.baidu.com/ 并登录（百度账号）。Cookie 需包含 `BDUSS`。签到接口是
-`POST /act/v2/kukuai30/signin`，签到页地址 `/operation/activitys/kukuPcSignAct/main`。
+`POST /act/v2/kukuai30/signin`，签到页是 `/operation/activitys/kukuPcSignAct/main`。
 
-Cookie 要**从 kuku.baidu.com 这个域抓**（`BAIDUID`、`BDUSS`、`STOKEN` 这三样基本齐全就行），
-不要把 `pan.baidu.com` 或 `wenku.baidu.com` 的 Cookie 混进来——它们域不同，带上没用。
+`wait_login kukuai` 会等到 `homepage` 真的返回 `errno 0`（即登录态被签到接口认）才保存 Cookie，
+避免拿到一堆「看着像已登录、实际接口不认」的 Cookie。
 
-活动口径：每天签到 1 次（`signTimes=1`），每次 `signPoint` 积分（当前为 10）。活动 tid 会随换期变化，
-脚本每次运行先从 `/act/v2/api/conf?conf_key=kukuSignConf` 读当前 `activityTid`，读不到时才用内置兜底值，
-所以换期不用改代码。
+活动口径：每天签到 1 次，每次 `signPoint` 积分（当前 10）。活动 tid 会随换期变化，脚本每次运行先从
+`/act/v2/api/conf?conf_key=kukuSignConf` 读当前 `activityTid`，读不到才用内置兜底值，所以换期不用改代码。
 
-签到请求除 Cookie 外还带 `tid`、`app`、`clienttype`、`js_env`、`jsToken`。其中 `jsToken` 由站点前端下发，
-脚本会先取一次再带上；**若站点判定风控参数不全，结果里会是 `[FAIL] 被站点风控拦截（…）`**，
-这种情况脚本签到办不到，只能在浏览器里手动签，或改用页面上的其他活动任务。可以用下面的命令看原始响应：
+两个实测得出的要点：
+
+- 签到参数必须走 **form 编码或 query**（`tid=<tid>`），提交 JSON body 一律被站点判 `errno 2 参数错误`。
+- 当天已签时站点返回 `errno 10152 already signed`，脚本按成功处理，所以重复跑、定时+手动重跑都安全。
+- 签到会返回连签/累计天数；**活动奖励（抽奖次数、积分）要在活动页手动领**——领奖接口
+  `/act/v2/kukuai30/claimreward` 除了 `tid` 还要站点前端现场生成的参数，脚本侧复现不了，所以不代领，
+  有未领奖励时结果里会写「今日奖励待领取（…），需在活动页手动领」。
+
+排查用（打印 conf / homepage / signin 的原始响应）：
 
 ```bash
 KUKUAI_DUMP=1 python -m checkins.run_all kukuai
