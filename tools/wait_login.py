@@ -51,6 +51,13 @@ SITES = {
         "need_substrings": ["BDUSS"],
         "verify": "kukuai",
     },
+    "nga": {
+        "url": "https://bbs.nga.cn/",
+        "domain": "nga.cn",
+        "domains": ["nga.cn", "ngabbs.com"],
+        "need_substrings": ["ngaPassportUid", "ngaPassportCid"],
+        "verify": "nga",
+    },
     "heybox": {
         "url": "https://www.xiaoheihe.cn/",
         "domain": "xiaoheihe.cn",
@@ -110,12 +117,13 @@ def _launch_browser(p, profile: Path, headless: bool = False):
 
 
 def _cookie_header(cookies: list[dict], domains: list[str]) -> str:
-    parts: list[str] = []
+    """按域过滤后拼 Cookie 头；同名只留第一个，避免镜像域重复。"""
+    seen: dict[str, str] = {}
     for item in cookies:
         domain = item.get("domain") or ""
         if any(d in domain for d in domains):
-            parts.append(f"{item['name']}={item['value']}")
-    return "; ".join(parts)
+            seen.setdefault(item["name"], item["value"])
+    return "; ".join(f"{name}={value}" for name, value in seen.items())
 
 
 KUKUAI_CONF = "https://kuku.baidu.com/act/v2/api/conf?conf_key=kukuSignConf"
@@ -175,6 +183,35 @@ def _kukuai_get(url: str, header: str) -> dict:
     except Exception:
         return {}
     return data if isinstance(data, dict) else {}
+
+
+NGA_STAT = "https://bbs.nga.cn/nuke.php?__lib=check_in&__act=get_stat&__output=14"
+NGA_UA = "Nga_Official"
+
+
+def _nga_logged_in(header: str) -> bool:
+    """NGA 给游客也发 ngaPassportUid/Cid，光看名字会误判；用 get_stat 真验一次（只读）。"""
+    if "ngaPassportCid" not in header or "ngaPassportUid" not in header:
+        return False
+    req = urllib.request.Request(
+        NGA_STAT,
+        data=b"",
+        headers={
+            "Cookie": header,
+            "User-Agent": NGA_UA,
+            "X-User-Agent": NGA_UA,
+            "Referer": "https://bbs.nga.cn/",
+            "Origin": "https://bbs.nga.cn",
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+    except Exception:
+        return False
+    return isinstance(data, dict) and data.get("code") == 0
 
 
 def _kukuai_logged_in(header: str) -> bool:
@@ -243,9 +280,9 @@ def main() -> int:
             if cfg.get("verify") == "aisearches":
                 ready = _aisearches_logged_in(cookies, exclude_ids)
             elif cfg.get("verify") == "kukuai":
-                ready = _kukuai_logged_in(
-                    "; ".join(f"{c['name']}={c['value']}" for c in host_cookies)
-                )
+                ready = _kukuai_logged_in(_cookie_header(cookies, domains))
+            elif cfg.get("verify") == "nga":
+                ready = _nga_logged_in(_cookie_header(cookies, domains))
             else:
                 names = [c["name"] for c in host_cookies]
                 ready = all(
@@ -253,7 +290,7 @@ def main() -> int:
                     for sub in cfg["need_substrings"]
                 )
             if ready:
-                header = "; ".join(f"{c['name']}={c['value']}" for c in host_cookies)
+                header = _cookie_header(cookies, domains)
                 out.write_text(header, encoding="utf-8")
                 print(f"SAVED fields={len(host_cookies)}", flush=True)
                 saved = True

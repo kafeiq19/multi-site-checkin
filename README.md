@@ -340,6 +340,39 @@ Secret:
 BAIDUID=example_baiduid; BDUSS=example_bduss; STOKEN=example_stoken
 ```
 
+## NGA 玩家社区
+
+Secret：`NGA_COOKIE`
+
+```bash
+python tools/wait_login.py nga
+python tools/set_secret.py NGA_COOKIE auths/nga_cookie.txt
+```
+
+打开 https://bbs.nga.cn/ 并登录。Cookie 需包含 `ngaPassportUid` 和 `ngaPassportCid`。
+`wait_login nga` 会实际调一次 `check_in/get_stat`，只有接口返回 `code 0`（登录态被认）才保存——
+不会像只看 Cookie 名字那样，把游客态当成已登录存下来。
+
+签到接口是 `POST /nuke.php?__lib=check_in&__act=check_in&__output=14`，两个实测要点：
+
+- 库名和动作名都是 **`check_in`（带下划线）**，不是 `checkin`；必须带 `User-Agent: Nga_Official`，
+  普通浏览器 UA 会被拒。
+- 当天已签返回 `code 1` 且提示「你今天已经签到了(以当前服务器时区 … 计算)」，脚本按成功处理，
+  所以定时任务和手动重跑都不会误报失败。
+
+结果里会带连签/累签天数和铜币余额（来自同库的 `__act=get_stat`）。只做签到，不做视频/分享等任务。
+
+**建议跑本机**：NGA 对异地登录和自动化比较敏感，GitHub Actions 的美国 IP 有一定概率被判风险
+（轻则 cookie 失效，重则账号被临时冻结）。本机 cron、青龙或国内小机器都更稳。
+
+示例：
+
+```text
+Name: NGA_COOKIE
+Secret:
+ngaPassportUid=example_uid; ngaPassportCid=example_cid
+```
+
 ## 小黑盒
 
 Secret：`HEYBOX_COOKIE`
@@ -460,6 +493,7 @@ Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 | `sstm` | 绅士同盟（SS同盟） | `SSTM_COOKIE` | `ips4_login_key=example_login_key; ips4_member_id=123456` | `python -m checkins.run_all sstm` |
 | `aisearches` | AI风月 | `AISEARCHES_COOKIE` | `session=example_session` | `python -m checkins.run_all aisearches` |
 | `kukuai` | 库库AI | `KUKUAI_COOKIE` | `BDUSS=example_bduss; STOKEN=example_stoken` | `python -m checkins.run_all kukuai` |
+| `nga` | NGA 玩家社区 | `NGA_COOKIE` | `ngaPassportUid=example_uid; ngaPassportCid=example_cid` | `python -m checkins.run_all nga` |
 | `heybox` | 小黑盒 | `HEYBOX_COOKIE` | `pkey=example_pkey` | `python -m checkins.run_all heybox` |
 | `manga` | 哔哩哔哩漫画 | `MANGA_COOKIE` | `SESSDATA=example_sessdata` | `python -m checkins.run_all manga` |
 | `smzdm` | 什么值得买 | `SMZDM_COOKIE` | `sess=example_sess` | `python -m checkins.run_all smzdm` |
