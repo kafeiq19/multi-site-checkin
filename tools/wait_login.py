@@ -58,6 +58,12 @@ SITES = {
         "need_substrings": ["ngaPassportUid", "ngaPassportCid"],
         "verify": "nga",
     },
+    "bilibili": {
+        "url": "https://live.bilibili.com/",
+        "domain": "bilibili.com",
+        "need_substrings": ["SESSDATA", "bili_jct"],
+        "verify": "bilibili",
+    },
     "heybox": {
         "url": "https://www.xiaoheihe.cn/",
         "domain": "xiaoheihe.cn",
@@ -189,6 +195,29 @@ NGA_STAT = "https://bbs.nga.cn/nuke.php?__lib=check_in&__act=get_stat&__output=1
 NGA_UA = "Nga_Official"
 
 
+BILI_SIGN_INFO = "https://api.live.bilibili.com/xlive/web-ucenter/v1/sign/WebGetSignInfo"
+
+
+def _bilibili_logged_in(header: str) -> bool:
+    """直播间的签到状态接口返回 code 0 才算登录（-101 表示未登录）。"""
+    if "SESSDATA" not in header:
+        return False
+    req = urllib.request.Request(
+        BILI_SIGN_INFO,
+        headers={
+            "Cookie": header,
+            "User-Agent": "Mozilla/5.0",
+            "Referer": "https://live.bilibili.com/",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+    except Exception:
+        return False
+    return isinstance(data, dict) and data.get("code") == 0
+
+
 def _nga_logged_in(header: str) -> bool:
     """NGA 给游客也发 ngaPassportUid/Cid，光看名字会误判；用 get_stat 真验一次（只读）。"""
     if "ngaPassportCid" not in header or "ngaPassportUid" not in header:
@@ -283,6 +312,8 @@ def main() -> int:
                 ready = _kukuai_logged_in(_cookie_header(cookies, domains))
             elif cfg.get("verify") == "nga":
                 ready = _nga_logged_in(_cookie_header(cookies, domains))
+            elif cfg.get("verify") == "bilibili":
+                ready = _bilibili_logged_in(_cookie_header(cookies, domains))
             else:
                 names = [c["name"] for c in host_cookies]
                 ready = all(
