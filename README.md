@@ -373,6 +373,38 @@ Secret:
 ngaPassportUid=example_uid; ngaPassportCid=example_cid
 ```
 
+## 哔哩哔哩每日任务
+
+Secret：`BILI_COOKIE`（已配哔哩哔哩漫画渠道的话，`MANGA_COOKIE` 会自动复用，两者是同一套 Cookie）
+
+```bash
+python tools/wait_login.py bilibili
+python tools/set_secret.py BILI_COOKIE auths/bilibili_cookie.txt
+```
+
+打开 https://live.bilibili.com/ 或 https://www.bilibili.com/ 并登录。Cookie 需包含 `SESSDATA`、`bili_jct`
+（`bili_jct` 就是 csrf，缺了没法提交）。`wait_login bilibili` 会用 `WebGetSignInfo` 真校验登录态再保存。
+
+只补**分享视频**这一项每日任务（`POST /x/web-interface/share/add`，带 `type=3` 和 `csrf`）：
+
+- 登录、观看这两项是打开客户端/看视频自然完成的，脚本不动；
+- 投币要花硬币，不做；
+- 分享只是记一次分享动作（返回视频的分享计数），**不会发到动态**；
+- 任务状态是**异步写**的：`share/add` 成功后要过几秒 `exp/reward` 的 `share` 才变 `true`，
+  所以脚本会轮询确认，不会把延迟误报成失败；
+- 当天已分享过直接跳过，重复跑安全。
+
+> 顺带说明：直播间签到（`/xlive/web-ucenter/v1/sign/DoSign`）已经下线，两个入口都返回
+> 「签到活动已下线，无法使用。」，所以本仓库没有直播间签到渠道。
+
+示例：
+
+```text
+Name: BILI_COOKIE
+Secret:
+SESSDATA=example_sessdata; bili_jct=example_jct; DedeUserID=123456
+```
+
 ## 小黑盒
 
 Secret：`HEYBOX_COOKIE`
@@ -494,6 +526,7 @@ Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 | `aisearches` | AI风月 | `AISEARCHES_COOKIE` | `session=example_session` | `python -m checkins.run_all aisearches` |
 | `kukuai` | 库库AI | `KUKUAI_COOKIE` | `BDUSS=example_bduss; STOKEN=example_stoken` | `python -m checkins.run_all kukuai` |
 | `nga` | NGA 玩家社区 | `NGA_COOKIE` | `ngaPassportUid=example_uid; ngaPassportCid=example_cid` | `python -m checkins.run_all nga` |
+| `bilibili_task` | 哔哩哔哩每日任务 | `BILI_COOKIE` | `SESSDATA=example_sessdata; bili_jct=example_jct` | `python -m checkins.run_all bilibili_task` |
 | `heybox` | 小黑盒 | `HEYBOX_COOKIE` | `pkey=example_pkey` | `python -m checkins.run_all heybox` |
 | `manga` | 哔哩哔哩漫画 | `MANGA_COOKIE` | `SESSDATA=example_sessdata` | `python -m checkins.run_all manga` |
 | `smzdm` | 什么值得买 | `SMZDM_COOKIE` | `sess=example_sess` | `python -m checkins.run_all smzdm` |

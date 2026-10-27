@@ -80,6 +80,9 @@ jobs:
           NGA_COOKIE: ${{ secrets.NGA_COOKIE }}
           NGA_COOKIE_2: ${{ secrets.NGA_COOKIE_2 }}
           NGA_COOKIE_3: ${{ secrets.NGA_COOKIE_3 }}
+          BILI_COOKIE: ${{ secrets.BILI_COOKIE }}
+          BILI_COOKIE_2: ${{ secrets.BILI_COOKIE_2 }}
+          BILI_COOKIE_3: ${{ secrets.BILI_COOKIE_3 }}
           HEYBOX_COOKIE: ${{ secrets.HEYBOX_COOKIE }}
           HEYBOX_COOKIE_2: ${{ secrets.HEYBOX_COOKIE_2 }}
           HEYBOX_COOKIE_3: ${{ secrets.HEYBOX_COOKIE_3 }}
