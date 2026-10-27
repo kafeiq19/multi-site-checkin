@@ -74,6 +74,9 @@ jobs:
           AISEARCHES_COOKIE: ${{ secrets.AISEARCHES_COOKIE }}
           AISEARCHES_COOKIE_2: ${{ secrets.AISEARCHES_COOKIE_2 }}
           AISEARCHES_COOKIE_3: ${{ secrets.AISEARCHES_COOKIE_3 }}
+          KUKUAI_COOKIE: ${{ secrets.KUKUAI_COOKIE }}
+          KUKUAI_COOKIE_2: ${{ secrets.KUKUAI_COOKIE_2 }}
+          KUKUAI_COOKIE_3: ${{ secrets.KUKUAI_COOKIE_3 }}
           HEYBOX_COOKIE: ${{ secrets.HEYBOX_COOKIE }}
           HEYBOX_COOKIE_2: ${{ secrets.HEYBOX_COOKIE_2 }}
           HEYBOX_COOKIE_3: ${{ secrets.HEYBOX_COOKIE_3 }}

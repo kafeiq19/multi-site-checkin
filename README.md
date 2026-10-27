@@ -300,6 +300,41 @@ Secret:
 session=example_session; other_cookie=example
 ```
 
+## 库库AI
+
+Secret：`KUKUAI_COOKIE`
+
+```bash
+python tools/wait_login.py kukuai
+python tools/set_secret.py KUKUAI_COOKIE auths/kukuai_cookie.txt
+```
+
+打开 https://kuku.baidu.com/ 并登录（百度账号）。Cookie 需包含 `BDUSS`。签到接口是
+`POST /act/v2/kukuai30/signin`，签到页地址 `/operation/activitys/kukuPcSignAct/main`。
+
+Cookie 要**从 kuku.baidu.com 这个域抓**（`BAIDUID`、`BDUSS`、`STOKEN` 这三样基本齐全就行），
+不要把 `pan.baidu.com` 或 `wenku.baidu.com` 的 Cookie 混进来——它们域不同，带上没用。
+
+活动口径：每天签到 1 次（`signTimes=1`），每次 `signPoint` 积分（当前为 10）。活动 tid 会随换期变化，
+脚本每次运行先从 `/act/v2/api/conf?conf_key=kukuSignConf` 读当前 `activityTid`，读不到时才用内置兜底值，
+所以换期不用改代码。
+
+签到请求除 Cookie 外还带 `tid`、`app`、`clienttype`、`js_env`、`jsToken`。其中 `jsToken` 由站点前端下发，
+脚本会先取一次再带上；**若站点判定风控参数不全，结果里会是 `[FAIL] 被站点风控拦截（…）`**，
+这种情况脚本签到办不到，只能在浏览器里手动签，或改用页面上的其他活动任务。可以用下面的命令看原始响应：
+
+```bash
+KUKUAI_DUMP=1 python -m checkins.run_all kukuai
+```
+
+示例：
+
+```text
+Name: KUKUAI_COOKIE
+Secret:
+BAIDUID=example_baiduid; BDUSS=example_bduss; STOKEN=example_stoken
+```
+
 ## 小黑盒
 
 Secret：`HEYBOX_COOKIE`
@@ -419,6 +454,7 @@ Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 | `tsdm` | 天使动漫 | `TSDM_COOKIE` | `Ystv_2132_saltkey=example_saltkey; Ystv_2132_auth=example_auth` | `python -m checkins.run_all tsdm` |
 | `sstm` | 绅士同盟（SS同盟） | `SSTM_COOKIE` | `ips4_login_key=example_login_key; ips4_member_id=123456` | `python -m checkins.run_all sstm` |
 | `aisearches` | AI风月 | `AISEARCHES_COOKIE` | `session=example_session` | `python -m checkins.run_all aisearches` |
+| `kukuai` | 库库AI | `KUKUAI_COOKIE` | `BDUSS=example_bduss; STOKEN=example_stoken` | `python -m checkins.run_all kukuai` |
 | `heybox` | 小黑盒 | `HEYBOX_COOKIE` | `pkey=example_pkey` | `python -m checkins.run_all heybox` |
 | `manga` | 哔哩哔哩漫画 | `MANGA_COOKIE` | `SESSDATA=example_sessdata` | `python -m checkins.run_all manga` |
 | `smzdm` | 什么值得买 | `SMZDM_COOKIE` | `sess=example_sess` | `python -m checkins.run_all smzdm` |
