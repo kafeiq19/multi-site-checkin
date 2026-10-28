@@ -145,6 +145,7 @@ def main() -> int:
 
     lines: list[str] = []
     total_fail = 0
+    skipped_missing: list[str] = []
     code = 0
     try:
         default_keys, skipped_keys = default_targets(configured, args.force)
@@ -164,6 +165,7 @@ def main() -> int:
                     continue
                 if not args.force and not configured.get(key, False):
                     _log(lines, f"[skip] {key} 未配置 {SITE_ENVS[key][0]}")
+                    skipped_missing.append(key)
                     continue
                 _log(lines, f"======== {key} ========")
                 try:
@@ -177,6 +179,9 @@ def main() -> int:
                         total_fail += 1
                 time.sleep(1)
             _log(lines, "======== 汇总 ========")
+            if skipped_missing:
+                # 没配 Secret 的渠道容易被当成"跑了但没输出"，单独列出来
+                _log(lines, f"未配置跳过 {len(skipped_missing)} 个渠道: {'、'.join(skipped_missing)}")
             if total_fail:
                 _log(lines, f"整次已跑完。部分失败条目: {total_fail}")
             else:
