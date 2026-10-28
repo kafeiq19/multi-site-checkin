@@ -26,11 +26,20 @@ UA = (
 )
 API = "https://api.xiaoheihe.cn"
 PATH_SIGN = "/task/sign_v3/sign"
+PATH_TASK_LIST = "/task/list_v2/"
 HKEY_SERVER = "http://47.120.39.109:9900/hkey"
 # 与开源 App 签到脚本一致；改版本可能不发奖励
 SIGN_VERSION = "1.3.332"
 SIGN_BUILD = "871"
 NONCE = "tb6e1k7WqQCIHToyzWzI8Ogq9d0EIgpb"
+# 任务列表接口要用新版本参数（旧版本参数拉不到）
+TASK_VERSION = "1.3.347"
+TASK_BUILD = "916"
+NONCE_TASKLIST = "tb6e1k7WqQCIHToyzWzI8Ogq9d0EIgpb"
+# 上游实现用的是「XiaoMi 13私人定制版」，设备串要和它一致
+DEVICE_INFO = "XiaoMi%2013%E7%A7%81%E4%BA%BA%E8%AE%A2%E5%88%B6%E7%89%88"
+IMEI = "4187fb55b1be198a"
+APP_QUERY = "&dw=428&channel=heybox_xiaomi&x_app=heybox"
 
 
 def _cookie_map(cookie: str) -> dict[str, str]:
@@ -96,16 +105,55 @@ def _fetch_hkey(heybox_id: str, task_type: int = 1) -> tuple[str, str]:
     return hkey, stamp
 
 
+def _common_query(version: str, build: str) -> str:
+    return (
+        f"&os_type=Android&x_os_type=Android&x_client_type=mobile"
+        f"&os_version=9&version={version}&build={build}&_time="
+    )
+
+
 def _sign_url(hid: str, hkey: str, stamp: str) -> str:
-    # 与 wqe134/xiaoheihe-autosign 保持一致
     return (
         f"{API}{PATH_SIGN}?heybox_id={hid}"
-        f"&imei=4187fb55b1be198a&device_info=XiaoMi%2013"
+        f"&imei={IMEI}&device_info={DEVICE_INFO}"
         f"&nonce={NONCE}&hkey={hkey}"
-        f"&os_type=Android&x_os_type=Android&x_client_type=mobile"
-        f"&os_version=9&version={SIGN_VERSION}&build={SIGN_BUILD}&_time={stamp}"
-        f"&dw=428&channel=heybox_xiaomi&x_app=heybox"
+        f"{_common_query(SIGN_VERSION, SIGN_BUILD)}{stamp}{APP_QUERY}"
     )
+
+
+def _task_list_url(hid: str, hkey: str, stamp: str) -> str:
+    return (
+        f"{API}{PATH_TASK_LIST}?heybox_id={hid}"
+        f"&imei={IMEI}&device_info={DEVICE_INFO}"
+        f"&nonce={NONCE_TASKLIST}&hkey={hkey}"
+        f"{_common_query(TASK_VERSION, TASK_BUILD)}{stamp}{APP_QUERY}"
+    )
+
+
+def _coin_line(cookie: str, hid: str) -> str:
+    """读任务列表拿盒币/等级。纯展示用：失败就不显示，不影响签到结论。"""
+    if not hid:
+        return ""
+    try:
+        hkey, stamp = _fetch_hkey(hid, 2)
+        status, text = get_text(_task_list_url(hid, hkey, stamp), headers=_headers(cookie), timeout=20)
+        if status != 200:
+            return ""
+        data = _loads(text)
+        user = (data.get("result") or {}).get("user") if isinstance(data.get("result"), dict) else None
+        info = (user or {}).get("level_info") if isinstance(user, dict) else None
+        if not isinstance(info, dict):
+            return ""
+        bits = []
+        coin = info.get("coin")
+        if isinstance(coin, (int, float)):
+            bits.append(f"盒币 {int(coin)}（≈{coin / 1000:.2f} ￥）")
+        level = info.get("level")
+        if isinstance(level, (int, float)):
+            bits.append(f"等级 {int(level)}")
+        return ("，" + "，".join(bits)) if bits else ""
+    except Exception:
+        return ""
 
 
 def _loads(text: str) -> dict:
@@ -157,10 +205,11 @@ def _run_one(cookie: str) -> list[dict]:
     if last_err and st not in ("ok", "relogin") and not result:
         return [{"ok": False, "msg": f"小黑盒: {who} 签到失败 {last_err}"}]
 
+    coin = _coin_line(cookie, hid)
     if st == "ok" or state in ("ignore", "finish"):
         if state == "ignore":
-            return [{"ok": True, "msg": f"小黑盒: {who} 今日已签到"}]
-        return [{"ok": True, "msg": f"小黑盒: {who} 签到成功"}]
+            return [{"ok": True, "msg": f"小黑盒: {who} 今日已签到{coin}"}]
+        return [{"ok": True, "msg": f"小黑盒: {who} 签到完成{coin}"}]
     if st == "relogin" or "重新登录" in msg:
         return [
             {
