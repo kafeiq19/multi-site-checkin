@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import os
+import re
 import sys
 import time
 
@@ -62,6 +63,38 @@ SITE_ENVS = {
 # sstm 会以你的账号在论坛公开发帖，所以定时任务才默认跑；手动触发且没填 sites 时不跑。
 DEFAULT_SKIP_ENV = "SSTM_SKIP_DEFAULT"
 FALSEY = ("", "0", "false", "False", "no", "off")
+
+# 邮件标题用的中文名
+SITE_LABELS = {
+    "workbuddy": "WorkBuddy",
+    "skland": "森空岛",
+    "tieba": "贴吧",
+    "pojie52": "吾爱破解",
+    "tsdm": "天使动漫",
+    "sstm": "SS同盟",
+    "zaimanhua": "再漫画",
+    "aisearches": "AI风月",
+    "kukuai": "库库AI",
+    "nga": "NGA",
+    "bilibili_task": "哔哩任务",
+    "heybox": "小黑盒",
+    "manga": "哔漫",
+    "smzdm": "什么值得买",
+    "pica": "哔咔",
+    "gmgard": "绅士之庭",
+}
+
+# 失败结果里命中这些词，就当成「凭证失效，需要重新登录」，而不是普通失败。
+AUTH_RE = re.compile(r"失效|过期|未登录|重新登录|重新抓取|unauthorized", re.IGNORECASE)
+
+
+def _is_auth(msg: str) -> bool:
+    return bool(AUTH_RE.search(msg or ""))
+
+
+def _label(key: str) -> str:
+    return SITE_LABELS.get(key, key)
+
 
 
 def default_targets(configured: dict[str, bool], force: bool) -> tuple[list[str], list[str]]:
@@ -146,6 +179,10 @@ def main() -> int:
     lines: list[str] = []
     total_fail = 0
     skipped_missing: list[str] = []
+    # (站点 key, 说明) —— 凭证失效，签到没做
+    expired: list[tuple[str, str, str]] = []
+    # (站点 key, 说明) —— 需要人工去点，脚本做不到
+    manual: list[tuple[str, str]] = []
     code = 0
     try:
         default_keys, skipped_keys = default_targets(configured, args.force)
@@ -173,17 +210,40 @@ def main() -> int:
                 except Exception as e:
                     results = [{"ok": False, "msg": f"{key} 异常: {e}"}]
                 for r in results:
-                    mark = "OK  " if r.get("ok") else "FAIL"
-                    _log(lines, f"  [{mark}] {r.get('msg')}")
-                    if not r.get("ok"):
+                    ok = bool(r.get("ok"))
+                    msg = str(r.get("msg") or "")
+                    if ok:
+                        mark = "OK  "
+                    elif r.get("manual"):
+                        # 站点只能人工操作（例如签到入口只在桌面客户端）：不算脚本失败，单独提醒
+                        mark = "MAN "
+                        manual.append((key, msg))
+                    elif r.get("auth") or _is_auth(msg):
+                        # 凭证失效：最需要人看见，单独归类
+                        mark = "AUTH"
+                        expired.append((key, SITE_ENVS.get(key, [""])[0], msg))
                         total_fail += 1
+                    else:
+                        mark = "FAIL"
+                        total_fail += 1
+                    _log(lines, f"  [{mark}] {msg}")
                 time.sleep(1)
             _log(lines, "======== 汇总 ========")
+            if expired:
+                _log(lines, "需要重新登录（以下渠道的凭证已失效，今天没签到）:")
+                for key, secret, _msg in expired:
+                    _log(lines, f"  {_label(key)}: 重新抓 Cookie 更新 Secret {secret}")
+            if manual:
+                _log(lines, "需要手动处理（脚本做不到，得自己去点）:")
+                for _key, msg in manual:
+                    _log(lines, f"  - {msg}")
             if skipped_missing:
                 # 没配 Secret 的渠道容易被当成"跑了但没输出"，单独列出来
                 _log(lines, f"未配置跳过 {len(skipped_missing)} 个渠道: {'、'.join(skipped_missing)}")
             if total_fail:
                 _log(lines, f"整次已跑完。部分失败条目: {total_fail}")
+            elif manual:
+                _log(lines, "整次已跑完。脚本能做的都做了，剩余项需要你手动处理。")
             else:
                 _log(lines, "整次已跑完。失败条目: 0")
             code = 0
@@ -192,7 +252,13 @@ def main() -> int:
         code = 1
         raise
     finally:
-        notify_checkin(ok=(code == 0), lines=lines, fail_count=total_fail)
+        notify_checkin(
+            ok=(code == 0),
+            lines=lines,
+            fail_count=total_fail,
+            expired=[(_label(k), s, m) for k, s, m in expired],
+            manual=[(_label(k), m) for k, m in manual],
+        )
     return code
 
 

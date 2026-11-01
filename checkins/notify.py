@@ -119,16 +119,46 @@ def run_url() -> str:
     return ""
 
 
-def notify_checkin(ok: bool, lines: list[str], extra: str = "", fail_count: int = 0) -> bool:
+def notify_checkin(
+    ok: bool,
+    lines: list[str],
+    extra: str = "",
+    fail_count: int = 0,
+    expired: list[tuple[str, str, str]] | None = None,
+    manual: list[tuple[str, str]] | None = None,
+) -> bool:
+    """发签到汇总邮件。
+
+    expired: [(站点名, Secret 名, 说明)] —— 凭证失效，最需要人看见，进标题。
+    manual:  [(站点名, 说明)]           —— 只能人工去点（签到入口只在桌面客户端的站点），单独一段。
+    """
+    expired = list(expired or [])
+    manual = list(manual or [])
     now = datetime.now(BJT).strftime("%Y-%m-%d %H:%M")
+    names = lambda items: "、".join(item[0] for item in items[:3]) + ("…" if len(items) > 3 else "")
     if not ok:
         status = "失败"
+    elif expired:
+        status = f"掉登录：{names(expired)}"
+    elif manual:
+        status = f"待手动：{names(manual)}"
     elif fail_count > 0:
         status = "完成（部分失败）"
     else:
         status = "完成"
     subject = f"[多渠道签到] {status} {now}"
     body_lines = [f"多渠道每日签到 {status}", f"时间（北京）：{now}", ""]
+    if expired:
+        body_lines.append("⚠ 以下渠道登录已失效，今天没签到，需要重新抓 Cookie：")
+        for label, secret, msg in expired:
+            body_lines.append(f"  - {label}：抓完更新 Secret {secret}")
+            body_lines.append(f"    （{msg}）")
+        body_lines.append("")
+    if manual:
+        body_lines.append("✋ 以下渠道脚本做不了，需要你手动点一下：")
+        for label, msg in manual:
+            body_lines.append(f"  - {label}：{msg}")
+        body_lines.append("")
     body_lines.extend(lines or ["（没有明细）"])
     url = run_url()
     if url:
