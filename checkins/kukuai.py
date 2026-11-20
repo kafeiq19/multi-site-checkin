@@ -41,6 +41,13 @@ ERRNO_OK = 0
 ERRNO_ALREADY_SIGNED = 10152
 ERRNO_NOT_LOGIN = -6
 ERRNO_BAD_PARAM = 2
+# 活动页要求浏览器指纹（HTJ）与 jsToken，纯 HTTP 请求过不了这层；出现即需人工签到
+RISK_ERRNO = {
+    8001: "风控参数校验未通过（HTJ 浏览器指纹）",
+    8002: "风控参数校验未通过（jsToken）",
+    8011: "请求过于频繁",
+    8024: "请求过于频繁",
+}
 
 BJT = timezone(timedelta(hours=8))  # 签到日期按北京时间算
 
@@ -181,6 +188,16 @@ def _run_one(cookie: str) -> list[dict]:
         return [{"ok": True, "msg": f"库库AI: 签到成功{note}{suffix}"}]
     if code == ERRNO_NOT_LOGIN:
         return [{"ok": False, "msg": f"库库AI: Cookie 失效（{detail or '未登录'}）"}]
+    if code in RISK_ERRNO:
+        # 站点要求浏览器指纹（HTJ）/ jsToken，纯 HTTP 复现不了：算人工处理，不算脚本失败
+        reason = RISK_ERRNO[code]
+        hint = f"站点提示：{detail}。" if detail else ""
+        return [{
+            "ok": False,
+            "manual": True,
+            "msg": f"库库AI: 签到被活动风控拦截（errno {code}，{reason}）。{hint}"
+                   "脚本签到办不到，请在活动页手动签一次",
+        }]
     if code == ERRNO_BAD_PARAM:
         return [{
             "ok": False,
