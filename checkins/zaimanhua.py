@@ -22,6 +22,8 @@ UA = (
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
 )
 CHECKIN_TASK_ID = 8  # 「到此一游」
+NOT_LOGIN_ERRNO = 99  # 站点用 errno 99 + 「请先登录」表示 token 过期/无效
+COOKIE_HINT = "Cookie 已过期或无效（站点返回「请先登录」），请重新抓取 ZAIMANHUA_COOKIE"
 
 
 def _extract_token(cookie: str) -> str:
@@ -54,17 +56,21 @@ def _headers(token: str) -> dict[str, str]:
     }
 
 
-def _list_tasks(token: str) -> list[dict]:
+def _list_tasks(token: str) -> tuple[list[dict], int | None, str]:
+    """返回 (任务列表, errno, errmsg)。errno 非 0 时列表为空。"""
     status, data = get_text("https://i.zaimanhua.com/lpi/v1/task/list", headers=_headers(token))
     try:
         payload = json.loads(data)
     except json.JSONDecodeError:
-        return []
-    if payload.get("errno") != 0:
-        return []
+        return [], None, f"返回非 JSON (HTTP {status})"
+    if not isinstance(payload, dict):
+        return [], None, f"返回格式异常 (HTTP {status})"
+    errno = payload.get("errno")
+    if errno != 0:
+        return [], errno if isinstance(errno, int) else None, str(payload.get("errmsg") or "")
     task_data = (payload.get("data") or {}).get("task") or {}
     tasks = (task_data.get("dayTask") or []) + (task_data.get("newUserTask") or [])
-    return [t for t in tasks if isinstance(t, dict)]
+    return [t for t in tasks if isinstance(t, dict)], 0, ""
 
 
 def _sign_in(token: str) -> tuple[bool, str]:
@@ -81,6 +87,8 @@ def _sign_in(token: str) -> tuple[bool, str]:
     if not isinstance(data, dict):
         return False, f"签到返回非 JSON (HTTP {status})"
     errmsg = str(data.get("errmsg") or data.get("message") or "")
+    if data.get("errno") == NOT_LOGIN_ERRNO:
+        return False, COOKIE_HINT
     if data.get("errno") == 0 or data.get("code") == 0:
         return True, "签到成功"
     if any(s in errmsg for s in ("已签到", "已经签到", "重复签到", "今日已签")):
@@ -124,11 +132,29 @@ def run() -> list[dict]:
             results.append({"ok": False, "msg": f"再漫画#{idx}: Cookie 中未找到 token"})
             continue
 
-        # 1) 先真正签到
-        sign_ok, sign_msg = _sign_in(token)
+        # 0) 先看登录态（顺带拿任务列表）：token 过期时说清楚，别只报"任务列表为空"
+        tasks, errno, errmsg = _list_tasks(token)
+        if errno == NOT_LOGIN_ERRNO:
+            results.append({"ok": False, "msg": f"再漫画#{idx}: {COOKIE_HINT}"})
+            continue
+        if errno not in (0, None):
+            results.append({
+                "ok": False,
+                "msg": f"再漫画#{idx}: 读任务列表失败 errno={errno} {errmsg}".strip(),
+            })
+            continue
+        if errno is None:
+            results.append({"ok": False, "msg": f"再漫画#{idx}: 读任务列表失败 {errmsg}".strip()})
+            continue
 
-        # 2) 再领任务奖励
-        tasks = _list_tasks(token)
+        # 1) 真正签到
+        sign_ok, sign_msg = _sign_in(token)
+        if sign_msg == COOKIE_HINT:
+            results.append({"ok": False, "msg": f"再漫画#{idx}: {COOKIE_HINT}"})
+            continue
+
+        # 2) 签到后重新拉任务列表，再领 status=2 的奖励
+        tasks, _, _ = _list_tasks(token)
         claimed = []
         if not tasks:
             claimed.append("任务列表为空")
