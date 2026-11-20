@@ -37,6 +37,7 @@ SITES = {
         "url": "https://www.zaimanhua.com/",
         "domain": "zaimanhua.com",
         "need_substrings": ["token"],
+        "verify": "zaimanhua",
     },
     "aisearches": {
         "url": "https://aisearches.xyz/zh/signin?redirect=%2Fzh%2Fcheckin",
@@ -198,6 +199,37 @@ NGA_UA = "Nga_Official"
 BILI_SIGN_INFO = "https://api.live.bilibili.com/xlive/web-ucenter/v1/sign/WebGetSignInfo"
 
 
+ZAIMANHUA_TASKS = "https://i.zaimanhua.com/lpi/v1/task/list"
+
+
+def _zaimanhua_logged_in(header: str) -> bool:
+    """再漫画过期 token 也返回 HTTP 200（errno 99 请先登录），必须看 errno 才算数。"""
+    token = ""
+    for item in header.split(";"):
+        item = item.strip()
+        if item.startswith("token="):
+            token = item[6:]
+            break
+    if not token:
+        return False
+    req = urllib.request.Request(
+        ZAIMANHUA_TASKS,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                          "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            "Referer": "https://i.zaimanhua.com/",
+            "Accept": "application/json, text/plain, */*",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+    except Exception:
+        return False
+    return isinstance(data, dict) and data.get("errno") == 0
+
+
 def _bilibili_logged_in(header: str) -> bool:
     """直播间的签到状态接口返回 code 0 才算登录（-101 表示未登录）。"""
     if "SESSDATA" not in header:
@@ -314,6 +346,8 @@ def main() -> int:
                 ready = _nga_logged_in(_cookie_header(cookies, domains))
             elif cfg.get("verify") == "bilibili":
                 ready = _bilibili_logged_in(_cookie_header(cookies, domains))
+            elif cfg.get("verify") == "zaimanhua":
+                ready = _zaimanhua_logged_in(_cookie_header(cookies, domains))
             else:
                 names = [c["name"] for c in host_cookies]
                 ready = all(
