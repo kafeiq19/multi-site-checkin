@@ -82,7 +82,7 @@ QQ 邮箱：在邮箱设置里开启 SMTP，把生成的授权码写入 `SMTP_PA
 | 标题 | 含义 | 要做什么 |
 |---|---|---|
 | `失败` | 脚本自己崩了（没跑完） | 看正文里的异常信息 |
-| `掉登录：库库AI、贴吧` | 有渠道凭证失效，当天**没签到** | 重抓 Cookie 更新对应 Secret |
+| `掉登录：贴吧` | 有渠道凭证失效，当天**没签到** | 重抓 Cookie 更新对应 Secret |
 | `待手动：某某站` | 脚本做不了，只能人工点 | 去对应客户端/页面点一下 |
 | `完成（部分失败）` | 有渠道报错，但不是凭证问题 | 看 `[FAIL]` 那几行 |
 | `完成` | 全部正常（含"今天已签过"） | 不用管 |
@@ -298,65 +298,6 @@ Secret:
 token=example_token; lginfo=example_lginfo
 ```
 
-## AI风月
-
-Secret：`AISEARCHES_COOKIE`
-
-```bash
-python tools/wait_login.py aisearches
-python tools/set_secret.py AISEARCHES_COOKIE auths/aisearches_cookie.txt
-```
-
-打开 https://aisearches.xyz/zh/signin 并登录。脚本检测到非游客账号后会保存 Cookie。签到接口是 `GET /console/api/sign_in`。
-
-示例：
-
-```text
-Name: AISEARCHES_COOKIE
-Secret:
-session=example_session; other_cookie=example
-```
-
-## 库库AI
-
-Secret：`KUKUAI_COOKIE`
-
-```bash
-python tools/wait_login.py kukuai
-python tools/set_secret.py KUKUAI_COOKIE auths/kukuai_cookie.txt
-```
-
-打开 https://kuku.baidu.com/ 并登录（百度账号）。Cookie 需包含 `BDUSS`。签到接口是
-`POST /act/v2/kukuai30/signin`，签到页是 `/operation/activitys/kukuPcSignAct/main`。
-
-`wait_login kukuai` 会等到 `homepage` 真的返回 `errno 0`（即登录态被签到接口认）才保存 Cookie，
-避免拿到一堆「看着像已登录、实际接口不认」的 Cookie。
-
-活动口径：每天签到 1 次，每次 `signPoint` 积分（当前 10）。活动 tid 会随换期变化，脚本每次运行先从
-`/act/v2/api/conf?conf_key=kukuSignConf` 读当前 `activityTid`，读不到才用内置兜底值，所以换期不用改代码。
-
-两个实测得出的要点：
-
-- 签到参数必须走 **form 编码或 query**（`tid=<tid>`），提交 JSON body 一律被站点判 `errno 2 参数错误`。
-- 当天已签时站点返回 `errno 10152 already signed`，脚本按成功处理，所以重复跑、定时+手动重跑都安全。
-- 签到会返回连签/累计天数；**活动奖励（抽奖次数、积分）要在活动页手动领**——领奖接口
-  `/act/v2/kukuai30/claimreward` 除了 `tid` 还要站点前端现场生成的参数，脚本侧复现不了，所以不代领，
-  有未领奖励时结果里会写「今日奖励待领取（…），需在活动页手动领」。
-
-排查用（打印 conf / homepage / signin 的原始响应）：
-
-```bash
-KUKUAI_DUMP=1 python -m checkins.run_all kukuai
-```
-
-示例：
-
-```text
-Name: KUKUAI_COOKIE
-Secret:
-BAIDUID=example_baiduid; BDUSS=example_bduss; STOKEN=example_stoken
-```
-
 ## NGA 玩家社区
 
 Secret：`NGA_COOKIE`
@@ -420,56 +361,6 @@ python tools/set_secret.py BILI_COOKIE auths/bilibili_cookie.txt
 Name: BILI_COOKIE
 Secret:
 SESSDATA=example_sessdata; bili_jct=example_jct; DedeUserID=123456
-```
-
-## 小黑盒
-
-Secret：`HEYBOX_COOKIE`
-
-```bash
-python tools/wait_login.py heybox
-python tools/set_secret.py HEYBOX_COOKIE auths/heybox_cookie.txt
-```
-
-打开 https://www.xiaoheihe.cn/ 并登录。Cookie 需包含 `pkey`。
-
-### 请求签名（这几条别改回去）
-
-小黑盒 App 每个请求都要带 `hkey`，而 `hkey` 是**按当前 App 版本**算的：
-
-| 项 | 正确做法 | 曾经的错误做法 |
-|---|---|---|
-| `version` / `build` | 由签名服务动态返回（现在 `1.3.399 / 1148`） | 写死 `1.3.332 / 871` |
-| `_rnd` | 签名服务返回，业务请求必须带上 | 完全没带 |
-| `hkey` 服务 | `https://hkey.qcciii.com/hkey`（GET，返回 hkey / _rnd / version / build） | `http://47.120.39.109:9900/hkey`（POST，只返回 hkey） |
-
-写死旧版本 + 缺 `_rnd` 时，服务端只记「已签到」但不发 H 币——这就是「脚本签到没币、真人签到有币」的原因。
-签名服务可用 `HEYBOX_HKEY_API` 覆盖；新服务不可用时才回退旧服务（那种情况下确实不发奖励）。
-
-签到后会再读一次 `/task/sign_v3/get_sign_state`，所以结果里能看到**今天实际拿了多少**：
-
-```text
-[OK  ] 小黑盒: 20837307 签到完成，+30H币，+10经验，连签 5 天，当前盒币 123456（≈0.12 ￥）
-```
-
-Cookie 里如果能一并带上抓包 URL 里的设备参数，会更贴近真实设备（不带就用默认值）：
-
-```text
-pkey=...; x_xhh_tokenid=...; imei=...; device_info=XiaoMi 13私人定制版; os_version=16; dw=411; channel=heybox_xiaomi
-```
-
-> 盒币的大头仍然在**日常任务**（分享帖子/游戏详情/游戏评价、榜单停留），本渠道只做签到，不做那些，
-> 因为它们会产生真实的分享和评论动作。
-
-本渠道依赖第三方 `hkey` 服务（非本仓库维护），它会把 `heybox_id`、请求路径、`imei`、`os_version` 发送到该服务器；
-服务不可用时签到会失败。
-
-示例：
-
-```text
-Name: HEYBOX_COOKIE
-Secret:
-pkey=example_pkey; x_xhh_tokenid=example_token
 ```
 
 ## 哔哩哔哩漫画
@@ -559,7 +450,7 @@ htVC_2132_saltkey=account_2_saltkey; htVC_2132_auth=account_2_auth
 
 Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 
-`sites` 留空时跑全部已配置渠道。腾讯视频（`vqq`）与斗鱼（`douyu`）已停用，不会签到；贴吧最慢，固定排在最后跑。只跑部分渠道时填写站点名，空格分隔，例如 `tieba smzdm`。
+`sites` 留空时跑全部已配置渠道。腾讯视频（`vqq`）、斗鱼（`douyu`）、小黑盒（`heybox`）、AI风月（`aisearches`）、库库AI（`kukuai`）已停用，不会签到；贴吧最慢，固定排在最后跑。只跑部分渠道时填写站点名，空格分隔，例如 `tieba smzdm`。
 
 | 站点名 | 渠道 | Secret | 凭证示例 | 本地命令示例 |
 |---|---|---|---|---|
@@ -571,11 +462,8 @@ Actions 中选择 **多渠道每日签到**，点击 **Run workflow**。
 | `tieba` | 百度贴吧 | `TIEBA_COOKIES` | `BDUSS=example_bduss; STOKEN=example_stoken` | `python -m checkins.run_all tieba` |
 | `tsdm` | 天使动漫 | `TSDM_COOKIE` | `Ystv_2132_saltkey=example_saltkey; Ystv_2132_auth=example_auth` | `python -m checkins.run_all tsdm` |
 | `sstm` | 绅士同盟（SS同盟） | `SSTM_COOKIE` | `ips4_login_key=example_login_key; ips4_member_id=123456` | `python -m checkins.run_all sstm` |
-| `aisearches` | AI风月 | `AISEARCHES_COOKIE` | `session=example_session` | `python -m checkins.run_all aisearches` |
-| `kukuai` | 库库AI | `KUKUAI_COOKIE` | `BDUSS=example_bduss; STOKEN=example_stoken` | `python -m checkins.run_all kukuai` |
 | `nga` | NGA 玩家社区 | `NGA_COOKIE` | `ngaPassportUid=example_uid; ngaPassportCid=example_cid` | `python -m checkins.run_all nga` |
 | `bilibili_task` | 哔哩哔哩每日任务 | `BILI_COOKIE` | `SESSDATA=example_sessdata; bili_jct=example_jct` | `python -m checkins.run_all bilibili_task` |
-| `heybox` | 小黑盒 | `HEYBOX_COOKIE` | `pkey=example_pkey` | `python -m checkins.run_all heybox` |
 | `manga` | 哔哩哔哩漫画 | `MANGA_COOKIE` | `SESSDATA=example_sessdata` | `python -m checkins.run_all manga` |
 | `smzdm` | 什么值得买 | `SMZDM_COOKIE` | `sess=example_sess` | `python -m checkins.run_all smzdm` |
 | `pica` | 哔咔 | `PICA_AUTH` | `your-email@example.com,your-password` | `python -m checkins.run_all pica` |

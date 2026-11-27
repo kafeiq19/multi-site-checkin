@@ -71,21 +71,12 @@ jobs:
           ZAIMANHUA_COOKIE: ${{ secrets.ZAIMANHUA_COOKIE }}
           ZAIMANHUA_COOKIE_2: ${{ secrets.ZAIMANHUA_COOKIE_2 }}
           ZAIMANHUA_COOKIE_3: ${{ secrets.ZAIMANHUA_COOKIE_3 }}
-          AISEARCHES_COOKIE: ${{ secrets.AISEARCHES_COOKIE }}
-          AISEARCHES_COOKIE_2: ${{ secrets.AISEARCHES_COOKIE_2 }}
-          AISEARCHES_COOKIE_3: ${{ secrets.AISEARCHES_COOKIE_3 }}
-          KUKUAI_COOKIE: ${{ secrets.KUKUAI_COOKIE }}
-          KUKUAI_COOKIE_2: ${{ secrets.KUKUAI_COOKIE_2 }}
-          KUKUAI_COOKIE_3: ${{ secrets.KUKUAI_COOKIE_3 }}
           NGA_COOKIE: ${{ secrets.NGA_COOKIE }}
           NGA_COOKIE_2: ${{ secrets.NGA_COOKIE_2 }}
           NGA_COOKIE_3: ${{ secrets.NGA_COOKIE_3 }}
           BILI_COOKIE: ${{ secrets.BILI_COOKIE }}
           BILI_COOKIE_2: ${{ secrets.BILI_COOKIE_2 }}
           BILI_COOKIE_3: ${{ secrets.BILI_COOKIE_3 }}
-          HEYBOX_COOKIE: ${{ secrets.HEYBOX_COOKIE }}
-          HEYBOX_COOKIE_2: ${{ secrets.HEYBOX_COOKIE_2 }}
-          HEYBOX_COOKIE_3: ${{ secrets.HEYBOX_COOKIE_3 }}
           MANGA_COOKIE: ${{ secrets.MANGA_COOKIE }}
           MANGA_COOKIE_2: ${{ secrets.MANGA_COOKIE_2 }}
           MANGA_COOKIE_3: ${{ secrets.MANGA_COOKIE_3 }}

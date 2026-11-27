@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """多渠道每日签到的统一入口。WorkBuddy 只是其中一个渠道。
 
-不传站点名时跑全部已配置渠道（腾讯视频、斗鱼已下线），贴吧排在最后。
+不传站点名时跑全部已配置渠道（腾讯视频、斗鱼、小黑盒、AI风月、库库AI已下线），贴吧排在最后。
 
 用法:
   python -m checkins.run_all
@@ -28,11 +28,8 @@ SITES = {
     "tsdm": "checkins.tsdm",
     "sstm": "checkins.sstm",
     "zaimanhua": "checkins.zaimanhua",
-    "aisearches": "checkins.aisearches",
-    "kukuai": "checkins.kukuai",
     "nga": "checkins.nga",
     "bilibili_task": "checkins.bilibili_task",
-    "heybox": "checkins.heybox",
     "manga": "checkins.manga",
     "smzdm": "checkins.smzdm",
     "pica": "checkins.pica",
@@ -48,11 +45,8 @@ SITE_ENVS = {
     "tsdm": ["TSDM_COOKIE"],
     "sstm": ["SSTM_COOKIE"],
     "zaimanhua": ["ZAIMANHUA_COOKIE"],
-    "aisearches": ["AISEARCHES_COOKIE"],
-    "kukuai": ["KUKUAI_COOKIE"],
     "nga": ["NGA_COOKIE"],
     "bilibili_task": ["BILI_COOKIE", "MANGA_COOKIE"],
-    "heybox": ["HEYBOX_COOKIE"],
     "manga": ["MANGA_COOKIE"],
     "smzdm": ["SMZDM_COOKIE"],
     "pica": ["PICA_AUTH"],
@@ -73,11 +67,8 @@ SITE_LABELS = {
     "tsdm": "天使动漫",
     "sstm": "SS同盟",
     "zaimanhua": "再漫画",
-    "aisearches": "AI风月",
-    "kukuai": "库库AI",
     "nga": "NGA",
     "bilibili_task": "哔哩任务",
-    "heybox": "小黑盒",
     "manga": "哔漫",
     "smzdm": "什么值得买",
     "pica": "哔咔",

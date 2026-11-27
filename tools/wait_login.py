@@ -39,19 +39,6 @@ SITES = {
         "need_substrings": ["token"],
         "verify": "zaimanhua",
     },
-    "aisearches": {
-        "url": "https://aisearches.xyz/zh/signin?redirect=%2Fzh%2Fcheckin",
-        "domain": "aisearches.xyz",
-        "domains": ["aisearches.xyz", "aiero.cc"],
-        "need_substrings": [],
-        "verify": "aisearches",
-    },
-    "kukuai": {
-        "url": "https://kuku.baidu.com/",
-        "domain": "baidu.com",
-        "need_substrings": ["BDUSS"],
-        "verify": "kukuai",
-    },
     "nga": {
         "url": "https://bbs.nga.cn/",
         "domain": "nga.cn",
@@ -64,11 +51,6 @@ SITES = {
         "domain": "bilibili.com",
         "need_substrings": ["SESSDATA", "bili_jct"],
         "verify": "bilibili",
-    },
-    "heybox": {
-        "url": "https://www.xiaoheihe.cn/",
-        "domain": "xiaoheihe.cn",
-        "need_substrings": ["pkey"],
     },
     "manga": {
         "url": "https://manga.bilibili.com/",
@@ -131,65 +113,6 @@ def _cookie_header(cookies: list[dict], domains: list[str]) -> str:
         if any(d in domain for d in domains):
             seen.setdefault(item["name"], item["value"])
     return "; ".join(f"{name}={value}" for name, value in seen.items())
-
-
-KUKUAI_CONF = "https://kuku.baidu.com/act/v2/api/conf?conf_key=kukuSignConf"
-KUKUAI_HOMEPAGE = "https://kuku.baidu.com/act/v2/kukuai30/homepage"
-KUKUAI_REFERER = "https://kuku.baidu.com/operation/activitys/kukuPcSignAct/main"
-KUKUAI_FALLBACK_TID = "291651792210"
-
-
-def _aisearches_profile(header: str) -> dict:
-    req = urllib.request.Request(
-        "https://aisearches.xyz/go/api/account/profile",
-        headers={
-            "Cookie": header,
-            "User-Agent": "Mozilla/5.0",
-            "Accept": "application/json",
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8", "replace"))
-    except Exception:
-        return {}
-    payload = data.get("data") if isinstance(data.get("data"), dict) else data
-    return payload if isinstance(payload, dict) else {}
-
-
-def _aisearches_logged_in(cookies: list[dict], exclude_ids: set[str] | None = None) -> bool:
-    header = _cookie_header(cookies, ["aisearches.xyz", "aiero.cc"])
-    if not header:
-        return False
-    payload = _aisearches_profile(header)
-    if payload.get("is_trial_account") is True:
-        return False
-    if str(payload.get("name") or "") in ("", "Guest"):
-        return False
-    uid = str(payload.get("id") or "")
-    if not uid:
-        return False
-    if exclude_ids and uid in exclude_ids:
-        return False
-    return True
-
-
-def _kukuai_get(url: str, header: str) -> dict:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "Cookie": header,
-            "User-Agent": "Mozilla/5.0",
-            "Accept": "application/json, text/plain, */*",
-            "Referer": KUKUAI_REFERER,
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8", "replace"))
-    except Exception:
-        return {}
-    return data if isinstance(data, dict) else {}
 
 
 NGA_STAT = "https://bbs.nga.cn/nuke.php?__lib=check_in&__act=get_stat&__output=14"
@@ -275,21 +198,6 @@ def _nga_logged_in(header: str) -> bool:
     return isinstance(data, dict) and data.get("code") == 0
 
 
-def _kukuai_logged_in(header: str) -> bool:
-    """homepage 返回 errno 0 才算真登录。活动换期后 tid 会变，先读 conf。"""
-    if "BDUSS" not in header:
-        return False
-    tid = KUKUAI_FALLBACK_TID
-    conf = _kukuai_get(KUKUAI_CONF, header)
-    try:
-        found = str(conf["data"][0]["conf_value"]["activityTid"]).strip()  # type: ignore[index]
-        if found.isdigit():
-            tid = found
-    except (KeyError, IndexError, TypeError, AttributeError):
-        pass
-    return _kukuai_get(f"{KUKUAI_HOMEPAGE}?tid={tid}", header).get("errno") == 0
-
-
 def main() -> int:
     site = sys.argv[1] if len(sys.argv) > 1 else "pojie52"
     if site not in SITES:
@@ -302,15 +210,6 @@ def main() -> int:
     profile.mkdir(parents=True, exist_ok=True)
     out = ROOT / "auths" / (f"{site}_cookie.txt" if account <= 1 else f"{site}_cookie_{account}.txt")
     out.parent.mkdir(exist_ok=True)
-    exclude_ids: set[str] = set()
-    if site == "aisearches" and account > 1:
-        first = ROOT / "auths" / "aisearches_cookie.txt"
-        if first.is_file():
-            payload = _aisearches_profile(first.read_text(encoding="utf-8").strip())
-            uid = str(payload.get("id") or "")
-            if uid:
-                exclude_ids.add(uid)
-                print(f"请登录另一个账号（不要再用 {payload.get('name') or uid}）", flush=True)
 
     try:
         from playwright.sync_api import sync_playwright
@@ -338,11 +237,7 @@ def main() -> int:
             host_cookies = [
                 c for c in cookies if any(d in (c.get("domain") or "") for d in domains)
             ]
-            if cfg.get("verify") == "aisearches":
-                ready = _aisearches_logged_in(cookies, exclude_ids)
-            elif cfg.get("verify") == "kukuai":
-                ready = _kukuai_logged_in(_cookie_header(cookies, domains))
-            elif cfg.get("verify") == "nga":
+            if cfg.get("verify") == "nga":
                 ready = _nga_logged_in(_cookie_header(cookies, domains))
             elif cfg.get("verify") == "bilibili":
                 ready = _bilibili_logged_in(_cookie_header(cookies, domains))
