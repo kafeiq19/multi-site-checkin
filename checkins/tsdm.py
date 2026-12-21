@@ -1,18 +1,23 @@
-"""天使动漫 (tsdm39) 每日签到 — Discuz dsu_paulsign，仅标准库。
+"""天使动漫 (tsdm39) 每日签到 + 打工领天使币 — 仅标准库。
 
 需要 Secret:
   TSDM_COOKIE   浏览器 Cookie（含 saltkey / auth / 等登录态）
 
 可选:
   TSDM_BASE     默认 https://www.tsdm39.com
+
+打工插件 np_cliworkdz：先打开页面，再点击满 6 次，然后领取。
+站点约 6 小时才允许再领一次。本仓库每天跑一轮，所以一天领一次。
 """
 from __future__ import annotations
 
 import os
 import re
-import urllib.parse
+import time
 
 from .http_util import get_text, post_form
+
+WORK_CLICKS = 6
 
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -20,32 +25,101 @@ UA = (
 )
 
 
-def _run_one(cookie: str) -> list[dict]:
-    base = os.environ.get("TSDM_BASE", "https://www.tsdm39.com").rstrip("/")
-    headers = {
-        "Cookie": cookie,
-        "User-Agent": UA,
-        "Referer": f"{base}/forum.php",
-        "Accept": "text/html,application/xhtml+xml",
-    }
+def _plain(text: str, limit: int = 80) -> str:
+    text = re.sub(r"<[^>]+>", "", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:limit]
 
+
+def _click_count(text: str) -> int | None:
+    """点击接口返回当前次数。很大的整数是站点给的时间戳，表示点太快。"""
+    token = text.strip()
+    if not token.isdigit():
+        return None
+    count = int(token)
+    if count >= 1_000_000_000:
+        return None
+    return count
+
+
+def _click_stop(text: str) -> dict | None:
+    if "必须与上一次间隔" in text or "已经打工" in text:
+        return {"ok": True, "msg": "TSDM打工: 还在冷却，本次未领"}
+    if "请先登录" in text:
+        return {"ok": False, "msg": "TSDM打工: Cookie 失效，请重新登录后抓取"}
+    if text.strip().isdigit() and int(text.strip()) >= 1_000_000_000:
+        return {"ok": False, "msg": "TSDM打工: 站点判定点击过快，本次未领取"}
+    return None
+
+
+def _claim_result(text: str) -> dict:
+    plain = _plain(text, 60)
+    if "成功领取" in text and "天使币" in text:
+        return {"ok": True, "msg": f"TSDM打工: {plain or '领取成功'}"}
+    if "作弊" in text or "必须与上一次间隔" in text:
+        return {"ok": False, "msg": "TSDM打工: 站点拒绝领取（间隔太短）"}
+    if "请先登录" in text:
+        return {"ok": False, "msg": "TSDM打工: Cookie 失效，请重新登录后抓取"}
+    if "服务器负荷" in text:
+        return {"ok": False, "msg": "TSDM打工: 服务器负荷较重，操作超时"}
+    return {"ok": False, "msg": f"TSDM打工: {plain or '未知结果'}"}
+
+
+def _work(base: str, headers: dict[str, str]) -> dict:
+    work_url = f"{base}/plugin.php?id=np_cliworkdz:work"
+    status, page = get_text(work_url, headers=headers)
+    if status != 200:
+        return {"ok": False, "msg": f"TSDM打工: 页面 HTTP {status}"}
+    if "请先登录" in page:
+        return {"ok": False, "msg": "TSDM打工: Cookie 失效，请重新登录后抓取"}
+
+    post_headers = {
+        **headers,
+        "Referer": work_url,
+        "X-Requested-With": "XMLHttpRequest",
+    }
+    clicks = 0
+    last = ""
+    for _ in range(WORK_CLICKS + 2):
+        status, last = post_form(work_url, {"act": "clickad"}, headers=post_headers)
+        stopped = _click_stop(last)
+        if stopped:
+            return stopped
+        count = _click_count(last)
+        if count is None:
+            return {"ok": False, "msg": f"TSDM打工: 点击返回异常 {_plain(last)}"}
+        clicks = count
+        if clicks >= WORK_CLICKS:
+            break
+        time.sleep(0.6)
+    if clicks < WORK_CLICKS:
+        return {"ok": False, "msg": f"TSDM打工: 点击未满 {WORK_CLICKS} 次（当前 {clicks}）"}
+
+    time.sleep(0.6)
+    status, claim = post_form(work_url, {"act": "getcre"}, headers=post_headers)
+    if status != 200:
+        return {"ok": False, "msg": f"TSDM打工: 领取 HTTP {status}"}
+    return _claim_result(claim)
+
+
+def _sign(base: str, headers: dict[str, str]) -> dict:
     # 1) 打开签到页拿 formhash
     status, html = get_text(f"{base}/plugin.php?id=dsu_paulsign:sign", headers=headers)
     if status != 200:
-        return [{"ok": False, "msg": f"TSDM: 签到页 HTTP {status}"}]
+        return {"ok": False, "msg": f"TSDM: 签到页 HTTP {status}"}
     if "member.php?mod=logging" in html and "formhash" not in html:
-        return [{"ok": False, "msg": "TSDM: Cookie 失效，请重新登录后抓取"}]
+        return {"ok": False, "msg": "TSDM: Cookie 失效，请重新登录后抓取"}
 
     m = re.search(r'name="formhash" value="([0-9a-f]+)"', html)
     if not m:
         m = re.search(r'formhash=([0-9a-f]+)', html)
     if not m:
-        return [{"ok": False, "msg": "TSDM: 未找到 formhash，可能未登录或页面改版"}]
+        return {"ok": False, "msg": "TSDM: 未找到 formhash，可能未登录或页面改版"}
     formhash = m.group(1)
 
     # 已签到？
     if "今天已经签到" in html or "您今日已经签到" in html or "已经签到" in html:
-        return [{"ok": True, "msg": "TSDM: 今日已签到"}]
+        return {"ok": True, "msg": "TSDM: 今日已签到"}
 
     # 2) 提交签到
     form = {
@@ -64,12 +138,24 @@ def _run_one(cookie: str) -> list[dict]:
     )
     text = html if isinstance(html, str) else str(html)
     if "签到成功" in text or "恭喜" in text or "success" in text.lower():
-        return [{"ok": True, "msg": "TSDM: 签到成功"}]
+        return {"ok": True, "msg": "TSDM: 签到成功"}
     if "已经签到" in text or "今日已签" in text:
-        return [{"ok": True, "msg": "TSDM: 今日已签到"}]
-    # 清掉 CDATA
-    text = re.sub(r"<[^>]+>", "", text)
-    return [{"ok": False, "msg": f"TSDM: {text[:160] or '未知结果'}"}]
+        return {"ok": True, "msg": "TSDM: 今日已签到"}
+    return {"ok": False, "msg": f"TSDM: {_plain(text, 160) or '未知结果'}"}
+
+
+def _run_one(cookie: str) -> list[dict]:
+    base = os.environ.get("TSDM_BASE", "https://www.tsdm39.com").rstrip("/")
+    headers = {
+        "Cookie": cookie,
+        "User-Agent": UA,
+        "Referer": f"{base}/forum.php",
+        "Accept": "text/html,application/xhtml+xml",
+    }
+    signed = _sign(base, headers)
+    if not signed["ok"] and "失效" in signed["msg"]:
+        return [signed]
+    return [signed, _work(base, headers)]
 
 
 def run() -> list[dict]:

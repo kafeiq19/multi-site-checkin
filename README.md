@@ -220,6 +220,8 @@ python tools/set_secret.py TSDM_COOKIE auths/tsdm_cookie.txt
 
 打开 https://www.tsdm39.com/ 并登录。使用浏览器里的完整 Cookie。
 
+每天签到之后，同一轮会打工领一次天使币（点满 6 次再领取）。站点大约 6 小时才能再领一次，定时任务一天领一次。
+
 示例：
 
 ```text
