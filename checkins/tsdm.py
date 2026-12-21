@@ -52,17 +52,32 @@ def _click_stop(text: str) -> dict | None:
     return None
 
 
+def _notice(text: str) -> str:
+    """Discuz 的结果在提示页的 messagetext 里，不能拿整页标题当结果。"""
+    match = re.search(r'id="messagetext"[^>]*>\s*<p>(.*?)</p>', text, re.S)
+    if match:
+        return _plain(match.group(1), 120)
+    match = re.search(r"<!\[CDATA\[(.*?)\]\]>", text, re.S)
+    if match:
+        return _plain(match.group(1), 120)
+    if len(text) > 400 and "<html" in text.lower():
+        return ""
+    return _plain(text, 120)
+
+
 def _claim_result(text: str) -> dict:
-    plain = _plain(text, 60)
-    if "成功领取" in text and "天使币" in text:
-        return {"ok": True, "msg": f"TSDM打工: {plain or '领取成功'}"}
-    if "作弊" in text or "必须与上一次间隔" in text:
-        return {"ok": False, "msg": "TSDM打工: 站点拒绝领取（间隔太短）"}
-    if "请先登录" in text:
+    notice = _notice(text)
+    if "成功领取" in notice and "天使币" in notice:
+        return {"ok": True, "msg": f"TSDM打工: {notice}"}
+    if "作弊" in notice or "必须与上一次间隔" in notice:
+        return {"ok": False, "msg": f"TSDM打工: {notice}"}
+    if "请先登录" in notice:
         return {"ok": False, "msg": "TSDM打工: Cookie 失效，请重新登录后抓取"}
-    if "服务器负荷" in text:
+    if "服务器负荷" in notice:
         return {"ok": False, "msg": "TSDM打工: 服务器负荷较重，操作超时"}
-    return {"ok": False, "msg": f"TSDM打工: {plain or '未知结果'}"}
+    if not notice:
+        return {"ok": False, "msg": "TSDM打工: 领取返回了页面，但没有提示内容"}
+    return {"ok": False, "msg": f"TSDM打工: {notice}"}
 
 
 def _work(base: str, headers: dict[str, str]) -> dict:
